@@ -1,0 +1,29 @@
+# The order the battle abilities are listed in when a BATTLE card on the loadout screen is
+# opened (src/battleorder.odin; *Loadout* in docs/gameplay.md). The unlocked ones are listed
+# first in this order, then the locked ones in this order.
+#
+# One ability per line, by the name the game knows it by: Police (paratroopers), Bomber
+# (airstrike), Heli, Stungas (gas bomb), Firebomb, CallArms, APC, Rally, Bus, Missile,
+# Medevac, Dozer, Tank, Cure, Nuke, Demolition, SeekDestroy, Cluster (cluster bomb).
+# Reorder freely: it changes only the list, never a save. Abilities not listed here follow,
+# in the game's own order; each build appends them to the end of this file
+# (tools/order-fill.sh), to be moved. Read again each time a card's list is opened.
+Police
+Bomber
+Heli
+Stungas
+Firebomb
+CallArms
+APC
+Demolition
+Rally
+SeekDestroy
+Bus
+Missile
+Medevac
+Dozer
+Cluster
+Tank
+AC130
+Cure
+Nuke

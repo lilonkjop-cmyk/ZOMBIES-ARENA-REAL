@@ -1,0 +1,43 @@
+# Zombies Aren't Real campaign -- 4 stages on nuremberg_germany.map.
+name = Nuremberg, Germany
+map  = nuremberg_germany
+difficulty = 5
+civilians = 26842 59301 141296 199127
+land_km2 = 63.67
+origin_lon = 10.8920439994
+origin_lat = 49.3533559998
+map_mx = 72364.686923
+map_my = 111320.000000
+
+[stage]
+# -- stage 1 --
+[playarea]
+13805.78 11881.93
+12510.26 11401.17
+12480.16 9723.69
+14309.97 10050.30
+
+[stage]
+# -- stage 2 --
+[playarea]
+14409.33 12367.32
+12094.74 12090.69
+12056.00 9520.00
+15439.87 10188.90
+
+[stage]
+# -- stage 3 --
+[playarea]
+15919.36 12970.56
+10798.84 12613.45
+11002.18 8770.01
+16656.90 9524.76
+
+[stage]
+# -- stage 4 --
+[playarea]
+16654.73 13056.50
+8864.89 12989.60
+8588.96 7832.14
+12585.45 5748.01
+16958.30 7100.43
