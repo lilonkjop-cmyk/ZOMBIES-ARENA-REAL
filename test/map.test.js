@@ -34,3 +34,17 @@ test('entries are deduplicated and widened to three connected passable cells',()
 import{groupBuildingBlocks}from'../map/blocks.js';
 test('touching buildings merge into a block but roads keep blocks separate',()=>{const buildings=[{id:1,cells:[11]},{id:2,cells:[12]},{id:3,cells:[23]}],surface=new Uint8Array(40);const blocks=groupBuildingBlocks(buildings,10,surface);assert.equal(blocks.length,1);assert.deepEqual(blocks[0].buildingIds,[1,2,3]);surface[13]=3;const separated=groupBuildingBlocks(buildings,10,surface);assert.equal(separated.length,2);});
 test('oversized building blocks split into individual house footprints',()=>{const buildings=[{id:1,cells:[0]},{id:2,cells:[1]},{id:3,cells:[2]},{id:4,cells:[3]}],blocks=groupBuildingBlocks(buildings,20,new Uint8Array(100),2);assert.equal(blocks.length,4);assert.ok(blocks.every(b=>b.buildingIds.length===1));});
+
+import{drawDistrict}from'../render/map.js';
+test('map renderer draws neighbouring OSM buildings as separate roof polygons',()=>{
+ const calls={fills:0,strokes:0,rects:0};
+ const ctx={save(){},restore(){},clearRect(){},fillRect(){calls.rects++;},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){calls.fills++;},stroke(){calls.strokes++;}};
+ const district={width:4,height:4,surface:new Uint8Array(16),cellPixels:8,visualPaddingCells:0,backgroundBuildings:[],buildings:[
+  {id:11,floors:3,points:[[0,0],[1,0],[1,1],[0,1]]},
+  {id:12,floors:5,points:[[1.05,0],[2.05,0],[2.05,1],[1.05,1]]}
+ ]};
+ drawDistrict(ctx,district,{x:0,y:0,zoom:.5,viewportWidth:32,viewportHeight:32});
+ assert.equal(calls.strokes,2);
+ assert.equal(calls.fills,10);
+ assert.ok(calls.rects>0);
+});
