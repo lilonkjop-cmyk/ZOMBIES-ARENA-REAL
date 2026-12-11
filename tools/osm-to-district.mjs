@@ -7,6 +7,7 @@ import{validateDistrict}from'../map/validate.js';
 import{roadWidthCells}from'../map/roads.js';
 import{applyDistrictFixes}from'../map/fixes.js';
 import{createPopulationClusters}from'../map/clusters.js';
+import{keepLargestLandComponent,normalizeEntries}from'../map/connectivity.js';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),OUT=path.join(ROOT,'map/data/district-1.json'),PNG=path.join(ROOT,'map/previews/district-1.png'),B=DISTRICT_1.overpassBounds;
 const query=`[out:json][timeout:120];(way["building"](${B.south},${B.west},${B.north},${B.east});way["highway"](${B.south},${B.west},${B.north},${B.east});way["natural"="water"](${B.south},${B.west},${B.north},${B.east});way["waterway"](${B.south},${B.west},${B.north},${B.east});way["leisure"="park"](${B.south},${B.west},${B.north},${B.east});way["landuse"="cemetery"](${B.south},${B.west},${B.north},${B.east});way["bridge"](${B.south},${B.west},${B.north},${B.east}););out body geom;`;
 const originLon=DISTRICT_1.boundary.reduce((s,p)=>s+p[0],0)/DISTRICT_1.boundary.length,originLat=DISTRICT_1.boundary.reduce((s,p)=>s+p[1],0)/DISTRICT_1.boundary.length,rotation=DISTRICT_1.rotationDegrees*Math.PI/180;
@@ -41,7 +42,7 @@ const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>({
 for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,minY+(y+.5)*cell,boundary)){surface[y*width+x]=1;terrain[y*width+x]=1;}
 // Entries are road cells that touch the actual district boundary, not the rectangular query bbox.
 const entries=[];for(const e of features){if(!e.tags?.highway)continue;for(const p of e.points){let near=false;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];if(distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y)<=Math.pow(cell*1.75,2)){near=true;break;}}if(!near)continue;const x=Math.floor((p.x-minX)/cell),y=Math.floor((p.y-minY)/cell);if(x>=0&&y>=0&&x<width&&y<height&&terrain[y*width+x]===0&&!entries.some(v=>v.x===x&&v.y===y))entries.push({x,y,name:e.tags.name??`osm-way-${e.id}`});}}
-const districtDraft={width,height,terrain,surface,buildings,bridges,entries:entries.slice(0,32),clusters:createPopulationClusters(width,height,surface,parkCells)};
+const landReport=keepLargestLandComponent(width,height,terrain,surface);const normalizedEntries=normalizeEntries(entries,width,height,terrain);\nconst districtDraft={width,height,terrain,surface,buildings,bridges,entries:normalizedEntries,clusters:createPopulationClusters(width,height,surface,parkCells)};
 const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
 let fixOperations=[];try{const fixFile=JSON.parse(await fs.readFile(fixesPath,'utf8'));fixOperations=Array.isArray(fixFile.operations)?fixFile.operations:[];}catch(error){if(error.code!=='ENOENT')throw new Error(`Invalid district fixes file: ${error.message}`);}
 const fixReport=applyDistrictFixes(districtDraft,fixOperations);
