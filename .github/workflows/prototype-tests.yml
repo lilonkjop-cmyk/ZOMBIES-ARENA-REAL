@@ -18,5 +18,7 @@ jobs:
           node-version: 22
       - name: Run automated tests
         run: npm test
+      - name: Check simulation preview syntax
+        run: node --check sim/preview.js
       - name: Run 6000-unit benchmark
         run: npm run bench
