@@ -40,9 +40,19 @@ const terrain=new Uint8Array(surface.length);for(let i=0;i<surface.length;i++)te
 const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>{const cells=e.points.map(p=>({x:Math.floor((p.x-minX)/cell),y:Math.floor((p.y-minY)/cell)})).filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height);const unique=[...new Map(cells.map(p=>[`${p.x},${p.y}`,p])).values()];return{id:e.id,name:e.tags.name??'',cells:unique};}).filter(b=>b.cells.length>=2);
 // Clip every rasterized feature back to the district polygon.
 for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,minY+(y+.5)*cell,boundary)){surface[y*width+x]=1;terrain[y*width+x]=1;}
-// Entries are road cells that touch the actual district boundary, not the rectangular query bbox.
-const entries=[];for(const e of features){if(!e.tags?.highway)continue;for(const p of e.points){let near=false;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];if(distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y)<=Math.pow(cell*1.75,2)){near=true;break;}}if(!near)continue;const x=Math.floor((p.x-minX)/cell),y=Math.floor((p.y-minY)/cell);if(x>=0&&y>=0&&x<width&&y<height&&terrain[y*width+x]===0&&!entries.some(v=>v.x===x&&v.y===y))entries.push({x,y,name:e.tags.name??`osm-way-${e.id}`});}}
+// Only bridges that connect the playable island to the outside become wave/evacuation entries.
+function boundaryDistance(p){let best=Infinity;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];best=Math.min(best,distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y));}return Math.sqrt(best);}
+const entryCandidates=[];
+for(const e of features){const t=e.tags??{};if(!t.bridge||t.bridge==='no'||!t.name||e.points.length<2)continue;
+ const endpoints=[e.points[0],e.points[e.points.length-1]].filter(p=>polygonContains(p,boundary)).sort((a,b)=>boundaryDistance(a)-boundaryDistance(b));
+ if(!endpoints.length)continue;const p=endpoints[0];if(boundaryDistance(p)>cell*2.5)continue;
+ const x=Math.floor((p.x-minX)/cell),y=Math.floor((p.y-minY)/cell);
+ if(x<0||y<0||x>=width||y>=height||terrain[y*width+x]===1)continue;
+ entryCandidates.push({x,y,name:t.name});
+}
+const entries=[];for(const e of entryCandidates){if(!entries.some(v=>v.name===e.name))entries.push(e);}
 const landReport=keepLargestLandComponent(width,height,terrain,surface);const normalizedEntries=normalizeEntries(entries,width,height,terrain);
+for(const bridge of bridges){if(['Биржевой мост','Дворцовый мост'].includes(bridge.name)){bridge.entry=true;bridge.exit=true;}}
 const districtDraft={width,height,terrain,surface,buildings,bridges,entries:normalizedEntries,clusters:createPopulationClusters(width,height,surface,parkCells)};
 const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
 let fixOperations=[];try{const fixFile=JSON.parse(await fs.readFile(fixesPath,'utf8'));fixOperations=Array.isArray(fixFile.operations)?fixFile.operations:[];}catch(error){if(error.code!=='ENOENT')throw new Error(`Invalid district fixes file: ${error.message}`);}
