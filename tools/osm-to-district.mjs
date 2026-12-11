@@ -4,6 +4,7 @@ import{fileURLToPath}from'node:url';
 import{DISTRICT_1}from'../map/areas.js';
 import{projectMeters,polygonContains,distanceToSegmentSquared}from'../map/projection.js';
 import{validateDistrict}from'../map/validate.js';
+import{roadWidthCells}from'../map/roads.js';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),OUT=path.join(ROOT,'map/data/district-1.json'),PNG=path.join(ROOT,'map/previews/district-1.png'),B=DISTRICT_1.overpassBounds;
 const query=`[out:json][timeout:120];(way["building"](${B.south},${B.west},${B.north},${B.east});way["highway"](${B.south},${B.west},${B.north},${B.east});way["natural"="water"](${B.south},${B.west},${B.north},${B.east});way["waterway"](${B.south},${B.west},${B.north},${B.east});way["leisure"="park"](${B.south},${B.west},${B.north},${B.east});way["landuse"="cemetery"](${B.south},${B.west},${B.north},${B.east});way["bridge"](${B.south},${B.west},${B.north},${B.east}););out body geom;`;
 const originLon=DISTRICT_1.boundary.reduce((s,p)=>s+p[0],0)/DISTRICT_1.boundary.length,originLat=DISTRICT_1.boundary.reduce((s,p)=>s+p[1],0)/DISTRICT_1.boundary.length,rotation=DISTRICT_1.rotationDegrees*Math.PI/180;
@@ -25,7 +26,7 @@ const features=data.elements.filter(e=>e.type==='way'&&e.geometry?.length>=2).ma
 for(const e of features){const t=e.tags??{};if(t.natural==='water'||t.waterway==='riverbank'||t.landuse==='reservoir')polygon(e.points,1);}
 for(const e of features){const t=e.tags??{};if(t.leisure==='park'||t.landuse==='cemetery')polygon(e.points,2);}
 for(const e of features){const t=e.tags??{};if(t.building&&area(e.points)>=cell*cell*4){polygon(e.points,4);buildings.push({id:e.id,floors:Math.max(1,Math.min(9,Number(t['building:levels'])||4)),points:e.points.map(p=>[+((p.x-minX)/cell).toFixed(2),+((p.y-minY)/cell).toFixed(2)])});}}
-for(const e of features){const t=e.tags??{};if(t.waterway==='river'||t.waterway==='stream')line(e.points,12,1);if(t.highway){line(e.points,({motorway:4,trunk:4,primary:4,secondary:4,tertiary:3,residential:3,living_street:3,unclassified:3,service:2,footway:2,path:2,cycleway:2}[t.highway]??2)*cell/2,3);if(t.bridge&&t.bridge!=='no')line(e.points,cell*1.5,5,true);}}
+for(const e of features){const t=e.tags??{};if(t.waterway==='river'||t.waterway==='stream')line(e.points,12,1);const roadWidth=roadWidthCells(t);if(roadWidth)line(e.points,roadWidth*cell/2,3);if(t.bridge&&t.bridge!=='no')line(e.points,cell*1.5,5,true);}
 const terrain=new Uint8Array(surface.length);for(let i=0;i<surface.length;i++)terrain[i]=surface[i]===1||surface[i]===4?1:0;
 const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>({id:e.id,name:e.tags.name??'',cells:e.points.map(p=>({x:Math.floor((p.x-minX)/cell),y:Math.floor((p.y-minY)/cell)})).filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height)})).filter(b=>b.cells.length>=2);
 // Clip every rasterized feature back to the district polygon.
