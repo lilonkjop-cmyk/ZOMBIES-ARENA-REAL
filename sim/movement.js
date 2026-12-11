@@ -43,7 +43,6 @@ function moveToward(index, units, targetX, targetY, speed, blocked, width, heigh
   const step = Math.min(distance, speed * DT);
   const nx = units.x[index] + dx / distance * step;
   const ny = units.y[index] + dy / distance * step;
-  const oldCell = Math.floor(units.y[index]) * width + Math.floor(units.x[index]);
   const cellX = Math.floor(nx), cellY = Math.floor(ny);
   if (cellX < 0 || cellY < 0 || cellX >= width || cellY >= height) return false;
   const nextCell = cellY * width + cellX;
