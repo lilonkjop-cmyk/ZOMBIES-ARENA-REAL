@@ -12,7 +12,6 @@ export function createBattle(district, plan = {}, seed = 1) {
   const blocked = district.blocked ?? new Uint8Array(width * height);
   if (blocked.length !== width * height) throw new RangeError('District blocked grid size mismatch');
   const units = plan.units ?? createUnits(plan.count ?? 0, plan.unitDefaults ?? {});
-  if (units.count > 6000) throw new RangeError('Battle exceeds the 6000-unit limit');
   const grid = createSpatialGrid(width, height);
   const nav = createNavField(width, height);
   const rng = createRng(seed);
@@ -28,19 +27,14 @@ export function createBattle(district, plan = {}, seed = 1) {
     get timeSeconds() { return tick / TICK_RATE; },
     get rngState() { return rng.getState(); },
     step(commands = []) {
-      if (!Array.isArray(commands)) throw new TypeError('Tick commands must be an array');
-      for (let i = 0; i < units.count; i++) {
-        units.prevX[i] = units.x[i];
-        units.prevY[i] = units.y[i];
-      }
       tick++;
+      rebuildSpatialGrid(grid, units);
       for (let i = 0; i < commands.length; i++) {
         const command = commands[i];
         if (command && typeof command.type === 'string') {
           events.push({ tick, type: 'command', commandType: command.type, value: command.value ?? null });
         }
       }
-      rebuildSpatialGrid(grid, units);
       return tick;
     },
     rebuildPath(targetX, targetY) {

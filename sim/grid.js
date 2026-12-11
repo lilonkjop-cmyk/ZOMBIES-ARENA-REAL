@@ -1,10 +1,7 @@
-import { GRID_CELL_SIZE, UNIT_STATE } from '../config/balance.js';
+import { GRID_CELL_SIZE } from '../config/balance.js';
 
-/** Reusable spatial hash with separate resident and zombie chains. */
+/** Reusable 4-cell spatial hash with separate resident and zombie chains. */
 export function createSpatialGrid(width, height, cellSize = GRID_CELL_SIZE) {
-  if (![width, height, cellSize].every(Number.isFinite) || width <= 0 || height <= 0 || cellSize <= 0) {
-    throw new RangeError('Grid dimensions and cell size must be positive numbers');
-  }
   const columns = Math.ceil(width / cellSize);
   const rows = Math.ceil(height / cellSize);
   const cellCount = columns * rows;
@@ -34,11 +31,11 @@ export function rebuildSpatialGrid(grid, units) {
     if (cell < 0) {
       grid.humanNext[i] = -1;
       grid.zombieNext[i] = -1;
-    } else if (state === UNIT_STATE.ZOMBIE) {
+    } else if (state === 4) {
       grid.zombieNext[i] = grid.zombieHead[cell];
       grid.zombieHead[cell] = i;
       grid.humanNext[i] = -1;
-    } else if (state <= UNIT_STATE.BITTEN) {
+    } else if (state <= 3) {
       grid.humanNext[i] = grid.humanHead[cell];
       grid.humanHead[cell] = i;
       grid.zombieNext[i] = -1;
@@ -55,17 +52,14 @@ export function cellAt(grid, x, y) {
   return Math.floor(y / grid.cellSize) * grid.columns + Math.floor(x / grid.cellSize);
 }
 
-/** Visits matching units inside a circular radius, using neighbouring grid cells. */
+/** Visits matching units in a square of neighbouring grid cells. */
 export function forEachNearby(grid, units, x, y, radius, visit, type = 'human') {
-  if (!Number.isFinite(radius) || radius < 0) throw new RangeError('Radius must be a non-negative number');
-  if (x + radius < 0 || y + radius < 0 || x - radius >= grid.width || y - radius >= grid.height) return;
   const minX = Math.max(0, Math.floor((x - radius) / grid.cellSize));
   const maxX = Math.min(grid.columns - 1, Math.floor((x + radius) / grid.cellSize));
   const minY = Math.max(0, Math.floor((y - radius) / grid.cellSize));
   const maxY = Math.min(grid.rows - 1, Math.floor((y + radius) / grid.cellSize));
-  const isZombie = type === 'zombie';
-  const heads = isZombie ? grid.zombieHead : grid.humanHead;
-  const links = isZombie ? grid.zombieNext : grid.humanNext;
+  const heads = type === 'zombie' ? grid.zombieHead : grid.humanHead;
+  const links = type === 'zombie' ? grid.zombieNext : grid.humanNext;
   for (let cy = minY; cy <= maxY; cy++) {
     for (let cx = minX; cx <= maxX; cx++) {
       let index = heads[cy * grid.columns + cx];
