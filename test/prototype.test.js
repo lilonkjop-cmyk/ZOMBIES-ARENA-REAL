@@ -141,3 +141,26 @@ test('100 deterministic movement runs finish without units trapped in blocked ce
     }
   }
 });
+
+import { readFileSync } from 'node:fs';
+import { hydrateDistrict } from '../map/load.js';
+
+test('the real central Saint Petersburg district can place and route all 1500 residents', () => {
+  const raw = JSON.parse(readFileSync(new URL('../map/data/district-1.json', import.meta.url), 'utf8'));
+  const district = hydrateDistrict(raw);
+  const battle = createBattle(district, { residentCount: 1500 }, 20261211);
+  assert.equal(battle.units.count, 1500);
+  const field = battle.movement.residentField;
+  for (let i = 0; i < battle.units.count; i++) {
+    const cell = Math.floor(battle.units.y[i]) * district.width + Math.floor(battle.units.x[i]);
+    assert.ok(cell >= 0 && cell < field.distance.length);
+    assert.notEqual(field.distance[cell], -1, 'every resident spawn must have a route to a road exit');
+  }
+  const before = battle.units.x.slice();
+  for (let tick = 0; tick < 310; tick++) battle.step();
+  let moved = 0;
+  for (let i = 0; i < battle.units.count; i++) {
+    if (Math.abs(battle.units.x[i] - before[i]) + Math.abs(battle.units.y[i] - battle.units.prevY[i]) > 0.01) moved++;
+  }
+  assert.ok(moved > 0, 'residents should begin leaving after the 15-second announcement');
+});
