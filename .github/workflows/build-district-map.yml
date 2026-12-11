@@ -1,0 +1,37 @@
+name: Build district map
+
+on:
+  push:
+    branches: [map-build]
+
+permissions:
+  contents: write
+
+jobs:
+  build-map:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out map-build branch
+        uses: actions/checkout@v4
+        with:
+          ref: map-build
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate OSM district data and PNG preview
+        run: npm run map:build
+      - name: Commit generated map to main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add map/data/district-1.json map/previews/district-1.png
+          if git diff --cached --quiet; then
+            echo "Generated map is unchanged."
+            exit 0
+          fi
+          git commit -m "Generate district 1 from OpenStreetMap"
+          git push origin HEAD:main
