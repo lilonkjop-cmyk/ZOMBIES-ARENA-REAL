@@ -164,3 +164,25 @@ test('the real central Saint Petersburg district can place and route all 1500 re
   }
   assert.ok(moved > 0, 'residents should begin leaving after the 15-second announcement');
 });
+
+import { drawUnits } from '../render/units.js';
+
+test('unit renderer batches residents and zombies with the documented colors and interpolation', () => {
+  const units = createUnits(4);
+  units.state.set([UNIT_STATE.CALM, UNIT_STATE.PANIC, UNIT_STATE.ZOMBIE, UNIT_STATE.DEAD]);
+  units.x.set([1, 2, 3, 4]); units.y.fill(2);
+  units.prevX.set([0, 1, 2, 3]); units.prevY.fill(2);
+  const batches = [];
+  let currentColor = '';
+  const ctx = {
+    save() {}, restore() {}, beginPath() {},
+    set fillStyle(value) { currentColor = value; },
+    rect(x, y, width, height) { batches.push({ color: currentColor, x, y, width, height }); },
+    fill() {}
+  };
+  drawUnits(ctx, units, { x: 0, y: 0, zoom: 1 }, { cellPixels: 8, interpolation: 0.5 });
+  assert.equal(batches.length, 3);
+  assert.deepEqual(batches.map(item => item.color), ['#FFFFFF', '#FFFFFF', '#66E04A']);
+  assert.equal(batches[0].x, 4 - 1.5);
+  assert.equal(batches[2].x, 20 - 1.5);
+});
