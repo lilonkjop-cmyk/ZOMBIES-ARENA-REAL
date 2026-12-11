@@ -186,3 +186,19 @@ test('unit renderer batches residents and zombies with the documented colors and
   assert.equal(batches[0].x, 4 - 1.5);
   assert.equal(batches[2].x, 20 - 1.5);
 });
+
+test('at most four moving units may occupy the same cell in one tick', () => {
+  const width = 16, height = 16, units = createUnits(10);
+  units.state.fill(UNIT_STATE.PANIC);
+  units.speed.fill(2);
+  units.x.fill(5.2);
+  units.y.fill(5.2);
+  const battle = createBattle({ width, height, blocked: new Uint8Array(width * height),
+    entries: [{ cells: [{ x: 10, y: 5 }] }] }, { units }, 44);
+  battle.step();
+  let moved = 0;
+  for (let i = 0; i < units.count; i++) {
+    if (units.x[i] !== units.prevX[i] || units.y[i] !== units.prevY[i]) moved++;
+  }
+  assert.equal(moved, 4);
+});
