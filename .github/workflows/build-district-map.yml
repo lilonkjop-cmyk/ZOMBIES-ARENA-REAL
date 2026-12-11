@@ -2,7 +2,18 @@ name: Build district map
 
 on:
   push:
-    branches: [map-build]
+    branches: [main]
+    paths:
+      - 'map/areas.js'
+      - 'map/blocks.js'
+      - 'map/clusters.js'
+      - 'map/connectivity.js'
+      - 'map/fixes.js'
+      - 'map/roads.js'
+      - 'map/validate.js'
+      - 'maps/fixes/**'
+      - 'tools/osm-to-district.mjs'
+      - '.github/workflows/build-district-map.yml'
 
 permissions:
   contents: write
@@ -11,20 +22,18 @@ jobs:
   build-map:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out map-build branch
+      - name: Check out main
         uses: actions/checkout@v4
         with:
-          ref: map-build
+          ref: main
           fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate OSM district data and PNG preview
+      - name: Generate central city map from OpenStreetMap
         run: npm run map:build
-      - name: Commit generated map to main
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Commit generated district data and preview
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -33,5 +42,5 @@ jobs:
             echo "Generated map is unchanged."
             exit 0
           fi
-          git commit -m "Generate district 1 from OpenStreetMap"
+          git commit -m "Generate central Saint Petersburg district map"
           git push origin HEAD:main
