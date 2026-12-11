@@ -106,7 +106,7 @@ test('residents move toward road exits after 15 seconds and zombies navigate aro
   const battle = createBattle(district, { units }, 90210);
   const residentStart = units.x[0], zombieStart = units.x[40];
   for (let tick = 0; tick < 360; tick++) battle.step();
-  assert.ok(units.x[0] < residentStart, 'calm residents should start walking toward the west road exit after the 15-second announcement');
+  assert.ok(units.x[0] > residentStart, 'calm residents should start walking toward the east road exit after the 15-second announcement');
   assert.ok(Math.hypot(units.x[40] - zombieStart, units.y[40] - 10) > 0.5, 'zombies should follow the shared field around the blocked wall');
   for (let i = 0; i < units.count; i++) {
     const x = Math.floor(units.x[i]), y = Math.floor(units.y[i]);
