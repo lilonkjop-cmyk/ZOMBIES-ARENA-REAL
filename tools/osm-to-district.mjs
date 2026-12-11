@@ -51,7 +51,7 @@ for(const e of features){const t=e.tags??{};if(!t.bridge||t.bridge==='no'||!e.po
 entryCandidates.sort((a,b)=>a.distance-b.distance);
 const entries=[];for(const candidate of entryCandidates){const duplicate=entries.some(e=>Math.hypot(e.x-candidate.x,e.y-candidate.y)<5&&!(e.bridge&&candidate.bridge&&e.name!==candidate.name));if(!duplicate)entries.push(candidate);if(entries.length>=12)break;}
 const landReport=keepLargestLandComponent(width,height,terrain,surface);const normalizedEntries=normalizeEntries(entries,width,height,terrain);
-for(const bridge of bridges){if(bridge.cells.some(p=>normalizedEntries.some(e=>e.cells.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<=3))))bridge.entry=bridge.exit=true;}
+for(const bridge of bridges){if(['Биржевой мост','Дворцовый мост'].includes(bridge.name))bridge.entry=bridge.exit=true;}
 const districtDraft={width,height,terrain,surface,buildings,bridges,entries:normalizedEntries,clusters:createPopulationClusters(width,height,surface,parkCells)};
 const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
 let fixOperations=[];try{const fixFile=JSON.parse(await fs.readFile(fixesPath,'utf8'));fixOperations=Array.isArray(fixFile.operations)?fixFile.operations:[];}catch(error){if(error.code!=='ENOENT')throw new Error(`Invalid district fixes file: ${error.message}`);}
