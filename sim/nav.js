@@ -1,5 +1,8 @@
 /** Four-way breadth-first distance field. Blocked cells are never entered. */
 export function createNavField(width, height) {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+    throw new RangeError('Navigation dimensions must be positive integers');
+  }
   const size = width * height;
   return {
     width, height, distance: new Int32Array(size),
@@ -10,14 +13,14 @@ export function createNavField(width, height) {
 export function rebuildNavField(field, blocked, targetX, targetY) {
   const { width, height, distance, direction, queue } = field;
   if (blocked.length !== width * height) throw new RangeError('Blocked grid size mismatch');
-  distance.fill(-1);
-  direction.fill(-1);
   const tx = Math.floor(targetX);
   const ty = Math.floor(targetY);
   if (tx < 0 || ty < 0 || tx >= width || ty >= height) return false;
   const target = ty * width + tx;
   if (blocked[target]) return false;
 
+  distance.fill(-1);
+  direction.fill(-1);
   let read = 0;
   let write = 0;
   queue[write++] = target;
@@ -57,6 +60,7 @@ export function rebuildNavField(field, blocked, targetX, targetY) {
 }
 
 export function nextCellOnField(field, x, y) {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= field.width || y >= field.height) return -1;
   const cell = y * field.width + x;
   const direction = field.direction[cell];
   if (direction === 0) return cell - field.width;
