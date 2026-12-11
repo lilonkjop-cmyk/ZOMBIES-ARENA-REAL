@@ -46,22 +46,21 @@ for(const e of features){const t=e.tags??{};if(t.leisure==='park'||t.landuse==='
 for(const e of features){const t=e.tags??{};if(t.building&&area(e.points)>=cell*cell*4){const cells=polygon(e.points,4);const building={id:e.id,cells,floors:Math.max(1,Math.min(9,Number(t['building:levels'])||4)),points:e.points.map(p=>[+((p.x-minX)/cell).toFixed(2),+((p.y-minY)/cell).toFixed(2)])};if(cells.length)buildings.push(building);else backgroundBuildings.push({id:e.id,floors:building.floors,points:building.points});}}
 for(const e of features){const t=e.tags??{};if(t.waterway==='river'||t.waterway==='stream')line(e.points,12,1);const roadWidth=roadWidthCells(t);if(roadWidth)line(e.points,roadWidth*cell/2,3);if(t.bridge&&t.bridge!=='no')line(e.points,cell*1.5,5,true);}
 const terrain=new Uint8Array(surface.length);for(let i=0;i<surface.length;i++)terrain[i]=surface[i]===1||surface[i]===4?1:0;
+for(const bridge of bridges)for(const p of bridge.cells){const i=p.y*width+p.x;if(i>=0&&i<terrain.length){terrain[i]=0;surface[i]=5;}}
 const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>{const cells=e.points.map(p=>({x:Math.floor((p.x-minX)/cell),y:Math.floor((p.y-minY)/cell)})).filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height);const unique=[...new Map(cells.map(p=>[`${p.x},${p.y}`,p])).values()];return{id:e.id,name:e.tags.name??'',cells:unique};}).filter(b=>b.cells.length>=2);
 // Clip every rasterized feature back to the district polygon.
 for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,minY+(y+.5)*cell,boundary)){surface[y*width+x]=1;terrain[y*width+x]=1;}
-// Entries are the nearest passable road approaches at the real district boundary.
+// The two bridges connecting the island to the opposite bank are the only wave/evacuation entries.
 function boundaryDistance(p){let best=Infinity;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];best=Math.min(best,distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y));}return Math.sqrt(best);}
-const entryCandidates=[];
-for(const e of features){const t=e.tags??{};if(!t.highway||e.points.length<2)continue;let best=null,bestDistance=Infinity;
- for(const p of e.points){const d=boundaryDistance(p);if(d<bestDistance&&d<=cell*1.75&&polygonContains(p,boundary)){const x=Math.floor((p.x-minX)/cell),y=Math.floor((p.y-minY)/cell);if(x>=0&&y>=0&&x<width&&y<height&&terrain[y*width+x]===0){best={x,y,name:t.name??('road-'+e.id),distance:d};bestDistance=d;}}}
- if(best)entryCandidates.push(best);
+const entries=[];
+for(const name of ['Биржевой мост','Дворцовый мост']){
+ const bridge=bridges.find(b=>b.name===name);if(!bridge)throw new Error(`Required island bridge not found in OSM: ${name}`);
+ const landing=[...bridge.cells].sort((a,b)=>boundaryDistance({x:minX+(a.x+.5)*cell,y:minY+(a.y+.5)*cell})-boundaryDistance({x:minX+(b.x+.5)*cell,y:minY+(b.y+.5)*cell}))[0];
+ const normalized=normalizeEntries([{name,x:landing.x,y:landing.y}],width,height,terrain);
+ if(!normalized.length)throw new Error(`Could not create a 3-cell passable entry for ${name}`);
+ entries.push(normalized[0]);bridge.entry=true;bridge.exit=true;
 }
-for(const e of features){const t=e.tags??{};if(!t.bridge||t.bridge==='no'||!e.points.length)continue;const p=e.points.reduce((best,v)=>boundaryDistance(v)<boundaryDistance(best)?v:best,e.points[0]);if(!polygonContains(p,boundary)||boundaryDistance(p)>cell*2.5)continue;const x=Math.floor((p.x-minX)/cell),y=Math.floor((p.y-minY)/cell);if(x>=0&&y>=0&&x<width&&y<height&&terrain[y*width+x]===0)entryCandidates.push({x,y,name:t.name??('bridge-'+e.id),distance:boundaryDistance(p),bridge:true});}
-entryCandidates.sort((a,b)=>a.distance-b.distance);
-const entries=[];for(const candidate of entryCandidates){const duplicate=entries.some(e=>Math.hypot(e.x-candidate.x,e.y-candidate.y)<5&&!(e.bridge&&candidate.bridge&&e.name!==candidate.name));if(!duplicate)entries.push(candidate);if(entries.length>=12)break;}
-const landReport=keepLargestLandComponent(width,height,terrain,surface);const normalizedEntries=normalizeEntries(entries,width,height,terrain);
-for(const bridge of bridges){if(['Биржевой мост','Дворцовый мост'].includes(bridge.name))bridge.entry=bridge.exit=true;}
-const districtDraft={width,height,terrain,surface,buildings,bridges,entries:normalizedEntries,clusters:createPopulationClusters(width,height,surface,parkCells)};
+const districtDraft={width,height,terrain,surface,buildings,bridges,entries,clusters:createPopulationClusters(width,height,surface,parkCells)};
 const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
 let fixOperations=[];try{const fixFile=JSON.parse(await fs.readFile(fixesPath,'utf8'));fixOperations=Array.isArray(fixFile.operations)?fixFile.operations:[];}catch(error){if(error.code!=='ENOENT')throw new Error(`Invalid district fixes file: ${error.message}`);}
 const fixReport=applyDistrictFixes(districtDraft,fixOperations);
