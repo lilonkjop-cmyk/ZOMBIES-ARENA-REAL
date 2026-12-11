@@ -5,6 +5,7 @@ import{DISTRICT_1}from'../map/areas.js';
 import{projectMeters,polygonContains,distanceToSegmentSquared}from'../map/projection.js';
 import{validateDistrict}from'../map/validate.js';
 import{roadWidthCells}from'../map/roads.js';
+import{applyDistrictFixes}from'../map/fixes.js';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),OUT=path.join(ROOT,'map/data/district-1.json'),PNG=path.join(ROOT,'map/previews/district-1.png'),B=DISTRICT_1.overpassBounds;
 const query=`[out:json][timeout:120];(way["building"](${B.south},${B.west},${B.north},${B.east});way["highway"](${B.south},${B.west},${B.north},${B.east});way["natural"="water"](${B.south},${B.west},${B.north},${B.east});way["waterway"](${B.south},${B.west},${B.north},${B.east});way["leisure"="park"](${B.south},${B.west},${B.north},${B.east});way["landuse"="cemetery"](${B.south},${B.west},${B.north},${B.east});way["bridge"](${B.south},${B.west},${B.north},${B.east}););out body geom;`;
 const originLon=DISTRICT_1.boundary.reduce((s,p)=>s+p[0],0)/DISTRICT_1.boundary.length,originLat=DISTRICT_1.boundary.reduce((s,p)=>s+p[1],0)/DISTRICT_1.boundary.length,rotation=DISTRICT_1.rotationDegrees*Math.PI/180;
@@ -33,7 +34,11 @@ const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>({
 for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,minY+(y+.5)*cell,boundary)){surface[y*width+x]=1;terrain[y*width+x]=1;}
 // Entries are road cells that touch the actual district boundary, not the rectangular query bbox.
 const entries=[];for(const e of features){if(!e.tags?.highway)continue;for(const p of e.points){let near=false;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];if(distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y)<=Math.pow(cell*1.75,2)){near=true;break;}}if(!near)continue;const x=Math.floor((p.x-minX)/cell),y=Math.floor((p.y-minY)/cell);if(x>=0&&y>=0&&x<width&&y<height&&terrain[y*width+x]===0&&!entries.some(v=>v.x===x&&v.y===y))entries.push({x,y,name:e.tags.name??`osm-way-${e.id}`});}}
-const district={id:DISTRICT_1.id,name:DISTRICT_1.name,cellMeters:cell,width,height,origin:{lon:originLon,lat:originLat},offsetMeters:{x:minX,y:minY},rotationDegrees:DISTRICT_1.rotationDegrees,terrainRle:runs(terrain),surfaceRle:runs(surface),buildings,bridges,entries:entries.slice(0,32),osm:{timestamp:data.osm3s?.timestamp_osm_base??null,elementCount:data.elements.length,license:'© OpenStreetMap contributors, ODbL 1.0'}};
+const districtDraft={width,height,terrain,surface,buildings,bridges,entries:entries.slice(0,32),clusters:[]};
+const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
+let fixOperations=[];try{const fixFile=JSON.parse(await fs.readFile(fixesPath,'utf8'));fixOperations=Array.isArray(fixFile.operations)?fixFile.operations:[];}catch(error){if(error.code!=='ENOENT')throw new Error(`Invalid district fixes file: ${error.message}`);}
+const fixReport=applyDistrictFixes(districtDraft,fixOperations);
+const district={id:DISTRICT_1.id,name:DISTRICT_1.name,cellMeters:cell,width,height,origin:{lon:originLon,lat:originLat},offsetMeters:{x:minX,y:minY},rotationDegrees:DISTRICT_1.rotationDegrees,terrainRle:runs(terrain),surfaceRle:runs(surface),buildings,bridges,entries:districtDraft.entries,clusters:districtDraft.clusters,fixesApplied:fixReport.applied,osm:{timestamp:data.osm3s?.timestamp_osm_base??null,elementCount:data.elements.length,license:'© OpenStreetMap contributors, ODbL 1.0'}};
 const report=validateDistrict({width,height,terrain,buildings,entries:district.entries,bridges});if(!report.ok)throw new Error(`District validation failed: ${report.errors.join('; ')}`);
 await fs.mkdir(path.dirname(OUT),{recursive:true});await fs.writeFile(OUT,JSON.stringify({...district,validation:report},null,2)+'\n');await writePng(PNG,width,height,rgbaFor(surface));
 console.log(JSON.stringify({output:path.relative(ROOT,OUT),preview:path.relative(ROOT,PNG),osmTimestamp:district.osm.timestamp,elements:data.elements.length,width,height,cellMeters:cell,buildings:buildings.length,bridges:bridges.length,entries:district.entries.length,validation:report},null,2));
