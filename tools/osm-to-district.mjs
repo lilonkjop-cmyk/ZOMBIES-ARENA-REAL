@@ -47,10 +47,11 @@ for(const e of features){const t=e.tags??{};if(t.leisure==='park'||t.landuse==='
 for(const e of features){const t=e.tags??{};if(t.building&&area(e.points)>=cell*cell*4){const cells=polygon(e.points,4);const building={id:e.id,cells,floors:Math.max(1,Math.min(9,Number(t['building:levels'])||4)),points:e.points.map(p=>[+((p.x-minX)/cell).toFixed(2),+((p.y-minY)/cell).toFixed(2)])};if(cells.length)buildings.push(building);else backgroundBuildings.push({id:e.id,floors:building.floors,points:building.points});}}
 for(const e of features){const t=e.tags??{};if(t.waterway==='river'||t.waterway==='stream')line(e.points,12,1);const roadWidth=roadWidthCells(t);if(roadWidth)line(e.points,roadWidth*cell/2,3);if(t.bridge&&t.bridge!=='no')line(e.points,cell*1.5,5,true);}
 const terrain=new Uint8Array(surface.length);for(let i=0;i<surface.length;i++)terrain[i]=surface[i]===1||surface[i]===4?1:0;
-for(const bridge of bridges)for(const p of bridge.cells){const i=p.y*width+p.x;if(i>=0&&i<terrain.length){terrain[i]=0;surface[i]=5;}}
 const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>{const cells=e.points.map(p=>({x:Math.floor((p.x-minX)/cell),y:Math.floor((p.y-minY)/cell)})).filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height);const unique=[...new Map(cells.map(p=>[`${p.x},${p.y}`,p])).values()];return{id:e.id,name:e.tags.name??'',cells:unique};}).filter(b=>b.cells.length>=2);
 // Clip every rasterized feature back to the district polygon.
 for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,minY+(y+.5)*cell,boundary)){surface[y*width+x]=1;terrain[y*width+x]=1;}
+// Bridges are passable over water, but only inside the playable district polygon.
+for(const bridge of bridges)for(const p of bridge.cells){const i=p.y*width+p.x;if(i>=0&&i<terrain.length&&contains(minX+(p.x+.5)*cell,minY+(p.y+.5)*cell,boundary)){terrain[i]=0;surface[i]=5;}}
 // The two bridges connecting the island to the opposite bank are the only wave/evacuation entries.
 function boundaryDistance(p){let best=Infinity;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];best=Math.min(best,distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y));}return Math.sqrt(best);}
 const entries=[];
