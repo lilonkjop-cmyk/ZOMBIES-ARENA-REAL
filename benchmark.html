@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Последний рубеж — тест производительности</title>
+  <style>
+    :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#1b1f24;color:#e8edf2}
+    body{max-width:760px;margin:0 auto;padding:24px}
+    h1{font-size:24px}button{min-height:48px;padding:0 20px;border:0;border-radius:8px;background:#5bc0ff;color:#10202b;font-weight:700}
+    pre{white-space:pre-wrap;background:#2e343c;padding:16px;border-radius:8px;line-height:1.5}
+    p{line-height:1.5;color:#c5cbd2}
+  </style>
+</head>
+<body>
+  <h1>Тест симуляции — 6 000 единиц</h1>
+  <p>Запускайте на устройстве, которое будет использоваться для игры. Во время теста не переключайтесь между вкладками. Страница не меняет игровой баланс и ничего не сохраняет.</p>
+  <button id="run">Запустить тест</button>
+  <pre id="result">Ожидание запуска…</pre>
+  <script type="module" src="./scripts/browser-benchmark.js"></script>
+</body>
+</html>
