@@ -3,5 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node --test", "bench": "node scripts/benchmark.js"}
+  "scripts": {
+    "test": "node --test",
+    "bench": "node scripts/benchmark.js",
+    "map:build": "node tools/osm-to-district.mjs"
+  }
 }
