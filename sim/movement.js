@@ -190,6 +190,26 @@ export function createMovementSystem(district, units, blocked, entries = [], see
       } else {
         units.stuckTicks[i] = 0;
       }
+
+      // The design requires a deterministic recovery after three seconds without progress.
+      if (units.stuckTicks[i] >= TICK_RATE * 3) {
+        const x = Math.floor(units.x[i]), y = Math.floor(units.y[i]);
+        const options = [];
+        if (y > 0 && !blocked[(y - 1) * width + x]) options.push([x, y - 1]);
+        if (x + 1 < width && !blocked[y * width + x + 1]) options.push([x + 1, y]);
+        if (y + 1 < height && !blocked[(y + 1) * width + x]) options.push([x, y + 1]);
+        if (x > 0 && !blocked[y * width + x - 1]) options.push([x - 1, y]);
+        if (options.length) {
+          const [nextX, nextY] = options[Math.floor(rng.next() * options.length)];
+          const cell = nextY * width + nextX;
+          if (occupancy[cell] < 4) {
+            units.x[i] = nextX + 0.5;
+            units.y[i] = nextY + 0.5;
+            occupancy[cell]++;
+            units.stuckTicks[i] = 0;
+          }
+        }
+      }
     }
   }
 
