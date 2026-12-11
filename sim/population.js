@@ -28,6 +28,27 @@ export function createWalkableGrid(district) {
   return blocked;
 }
 
+
+function reachableFromEntries(blocked, width, height, entries) {
+  if (!entries?.length) return new Uint8Array(blocked.length).fill(1);
+  const reachable = new Uint8Array(blocked.length), queue = new Int32Array(blocked.length);
+  let read = 0, write = 0;
+  for (const entry of entries) for (const point of entry.cells ?? [entry]) {
+    if (!Number.isInteger(point.x) || !Number.isInteger(point.y) ||
+        point.x < 0 || point.y < 0 || point.x >= width || point.y >= height) continue;
+    const cell = point.y * width + point.x;
+    if (!blocked[cell] && !reachable[cell]) { reachable[cell] = 1; queue[write++] = cell; }
+  }
+  while (read < write) {
+    const cell = queue[read++], x = cell % width, y = Math.floor(cell / width);
+    if (y > 0) { const next = cell - width; if (!blocked[next] && !reachable[next]) { reachable[next] = 1; queue[write++] = next; } }
+    if (x + 1 < width) { const next = cell + 1; if (!blocked[next] && !reachable[next]) { reachable[next] = 1; queue[write++] = next; } }
+    if (y + 1 < height) { const next = cell + width; if (!blocked[next] && !reachable[next]) { reachable[next] = 1; queue[write++] = next; } }
+    if (x > 0) { const next = cell - 1; if (!blocked[next] && !reachable[next]) { reachable[next] = 1; queue[write++] = next; } }
+  }
+  return reachable;
+}
+
 function nearestWalkable(blocked, width, height, x, y, radius = 12) {
   const cx = Math.floor(x), cy = Math.floor(y);
   for (let r = 0; r <= radius; r++) {
@@ -56,14 +77,17 @@ export function createResidentPopulation(district, count, seed = 1) {
   }
   const { width, height } = district;
   const blocked = createWalkableGrid(district);
+  const reachable = reachableFromEntries(blocked, width, height, district.entries ?? []);
+  const spawnBlocked = new Uint8Array(blocked);
+  for (let i = 0; i < spawnBlocked.length; i++) if (!reachable[i]) spawnBlocked[i] = 1;
   const walkable = [];
-  for (let i = 0; i < blocked.length; i++) if (!blocked[i]) walkable.push(i);
+  for (let i = 0; i < spawnBlocked.length; i++) if (!spawnBlocked[i]) walkable.push(i);
   if (count && !walkable.length) throw new Error('District has no walkable cells for residents');
 
   const rng = createRng(seed);
   const units = createUnits(count, { state: UNIT_STATE.CALM, kind: UNIT_KIND.RESIDENT, cohort: COHORT.NEW_DISTRICT });
   const parks = [...(district.clusters ?? [])].sort((a, b) => (b.areaCells ?? 0) - (a.areaCells ?? 0)).slice(0, 8);
-  const anchors = parks.map(park => nearestWalkable(blocked, width, height, park.x, park.y));
+  const anchors = parks.map(park => nearestWalkable(spawnBlocked, width, height, park.x, park.y));
   const macroAnchors = anchors.filter(index => index >= 0);
   while (macroAnchors.length < 8 && walkable.length) macroAnchors.push(randomWalkable(blocked, walkable, rng));
 
@@ -80,7 +104,7 @@ export function createResidentPopulation(district, count, seed = 1) {
       for (let y = Math.max(0, ay - spread); y <= Math.min(height - 1, ay + spread); y++) {
         for (let x = Math.max(0, ax - spread); x <= Math.min(width - 1, ax + spread); x++) {
           const index = y * width + x;
-          if (!blocked[index] && (x - ax) ** 2 + (y - ay) ** 2 <= spread * spread) candidates.push(index);
+          if (!spawnBlocked[index] && (x - ax) ** 2 + (y - ay) ** 2 <= spread * spread) candidates.push(index);
         }
       }
       const pool = candidates.length ? candidates : [anchor];
