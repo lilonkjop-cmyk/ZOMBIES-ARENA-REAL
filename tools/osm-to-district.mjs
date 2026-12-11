@@ -44,7 +44,7 @@ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,m
 const features=data.elements.filter(e=>e.type==='way'&&e.geometry?.length>=2).map(e=>({...e,points:project(e.geometry)})),buildings=[],backgroundBuildings=[];
 for(const e of features){const t=e.tags??{};if(t.natural==='water'||t.waterway==='riverbank'||t.landuse==='reservoir')polygon(e.points,1);}
 for(const e of features){const t=e.tags??{};if(t.leisure==='park'||t.landuse==='cemetery')parkCells.push(...polygon(e.points,2));}
-for(const e of features){const t=e.tags??{};if(t.building&&area(e.points)>=cell*cell*4){const cells=polygon(e.points,4);const building={id:e.id,cells,floors:Math.max(1,Math.min(9,Number(t['building:levels'])||4)),points:e.points.map(p=>[+((p.x-minX)/cell).toFixed(2),+((p.y-minY)/cell).toFixed(2)])};if(cells.length)buildings.push(building);if(!cells.length||building.points.some(([x,y])=>x<0||y<0||x>width||y>height))backgroundBuildings.push({id:e.id,floors:building.floors,points:building.points});}}
+for(const e of features){const t=e.tags??{};if(t.building&&area(e.points)>=cell*cell*.35){const cells=polygon(e.points,4);const points=e.points.map(p=>[+((p.x-minX)/cell).toFixed(2),+((p.y-minY)/cell).toFixed(2)]);const center=e.points.reduce((a,p)=>({x:a.x+p.x/e.points.length,y:a.y+p.y/e.points.length}),{x:0,y:0});const centerInside=contains(center.x,center.y,boundary);const building={id:e.id,cells,floors:Math.max(1,Math.min(9,Number(t['building:levels'])||Number(t.height)/3||3)),points};if(cells.length||centerInside)buildings.push(building);if(!centerInside||points.some(([x,y])=>x<0||y<0||x>width||y>height))backgroundBuildings.push({id:e.id,floors:building.floors,points});}}
 for(const e of features){const t=e.tags??{};if(t.waterway==='river'||t.waterway==='stream')line(e.points,12,1);const roadWidth=roadWidthCells(t);if(roadWidth)line(e.points,roadWidth*cell/2,3);if(t.bridge&&t.bridge!=='no')line(e.points,cell*1.5,5,true);}
 const terrain=new Uint8Array(surface.length);for(let i=0;i<surface.length;i++)terrain[i]=surface[i]===1||surface[i]===4?1:0;
 const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>{const cells=e.points.map(p=>({x:Math.floor((p.x-minX)/cell),y:Math.floor((p.y-minY)/cell)})).filter(p=>p.x>=0&&p.y>=0&&p.x<width&&p.y<height);const unique=[...new Map(cells.map(p=>[`${p.x},${p.y}`,p])).values()];return{id:e.id,name:e.tags.name??'',cells:unique};}).filter(b=>b.cells.length>=2);
@@ -53,15 +53,36 @@ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,m
 // Bridges are passable over water, but only inside the playable district polygon.
 for(const bridge of bridges)for(const p of bridge.cells){const i=p.y*width+p.x;if(i>=0&&i<terrain.length&&contains(minX+(p.x+.5)*cell,minY+(p.y+.5)*cell,boundary)){terrain[i]=0;surface[i]=5;}}
 const landReport=keepLargestLandComponent(width,height,terrain,surface);
-// The two bridges connecting the island to the opposite bank are the only wave/evacuation entries.
+// Four road approaches bring waves into the dense city from the district perimeter.
 function boundaryDistance(p){let best=Infinity;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];best=Math.min(best,distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y));}return Math.sqrt(best);}
 const entries=[];
-for(const name of ['Биржевой мост','Дворцовый мост']){
- const bridge=bridges.find(b=>b.name===name);if(!bridge)throw new Error(`Required island bridge not found in OSM: ${name}`);
- const landing=[...bridge.cells].sort((a,b)=>boundaryDistance({x:minX+(a.x+.5)*cell,y:minY+(a.y+.5)*cell})-boundaryDistance({x:minX+(b.x+.5)*cell,y:minY+(b.y+.5)*cell}))[0];
- const normalized=normalizeEntries([{name,x:landing.x,y:landing.y}],width,height,terrain);
- if(!normalized.length)throw new Error(`Could not create a 3-cell passable entry for ${name}`);
- entries.push(normalized[0]);bridge.entry=true;bridge.exit=true;
+const entrySides=[
+ {name:'Западный въезд',edge:'west'},
+ {name:'Северный въезд',edge:'north'},
+ {name:'Восточный въезд',edge:'east'},
+ {name:'Южный въезд',edge:'south'}
+];
+for(const spec of entrySides){
+ const candidates=[];
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=y*width+x;if(surface[i]!==3||terrain[i]===1)continue;
+  const cross=spec.edge==='west'||spec.edge==='east'?y/height:x/width;
+  if(cross<.18||cross>.82)continue;
+  const edgeDistance=spec.edge==='west'?x:spec.edge==='east'?width-1-x:spec.edge==='south'?y:height-1-y;
+  if(edgeDistance>(spec.edge==='west'||spec.edge==='east'?width:height)*.22)continue;
+  const p={x:minX+(x+.5)*cell,y:minY+(y+.5)*cell},distance=boundaryDistance(p);
+  if(distance>320)continue;
+  candidates.push({x,y,score:distance+edgeDistance*cell*.45});
+ }
+ candidates.sort((a,b)=>a.score-b.score);
+ let selected=null;
+ for(const candidate of candidates){
+  if(entries.some(e=>Math.hypot(e.x-candidate.x,e.y-candidate.y)<20))continue;
+  const normalized=normalizeEntries([{name:spec.name,x:candidate.x,y:candidate.y}],width,height,terrain);
+  if(normalized.length){selected=normalized[0];break;}
+ }
+ if(!selected)throw new Error(`Could not find a 3-cell road entry on the ${spec.edge} side of the city district`);
+ entries.push(selected);
 }
 const districtDraft={width,height,terrain,surface,buildings,bridges,entries,clusters:createPopulationClusters(width,height,surface,parkCells)};
 const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
@@ -74,4 +95,4 @@ for(let i=0;i<previewWidth*previewHeight;i++)preview.set([24,29,35,255],i*4);
 for(const b of backgroundBuildings){const pts=(b.points??[]).map(([x,y])=>({x,y}));if(pts.length<3)continue;const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),x0=Math.max(0,Math.floor(Math.min(...xs)+previewPad)),x1=Math.min(previewWidth-1,Math.ceil(Math.max(...xs)+previewPad)),y0=Math.max(0,Math.floor(Math.min(...ys)+previewPad)),y1=Math.min(previewHeight-1,Math.ceil(Math.max(...ys)+previewPad));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(polygonContains({x:x-previewPad+.5,y:y-previewPad+.5},pts))preview.set([48,56,67,255],(y*previewWidth+x)*4);}
 const mapPixels=rgbaFor(surface);for(let y=0;y<height;y++)mapPixels.copy(preview,((y+previewPad)*previewWidth+previewPad)*4,y*width*4,(y+1)*width*4);
 await writePng(PNG,previewWidth,previewHeight,preview);
-console.log(JSON.stringify({output:path.relative(ROOT,OUT),preview:path.relative(ROOT,PNG),osmTimestamp:district.osm.timestamp,elements:data.elements.length,width,height,cellMeters:cell,buildings:buildings.length,bridges:bridges.length,entries:district.entries.length,validation:report},null,2));
+console.log(JSON.stringify({output:path.relative(ROOT,OUT),preview:path.relative(ROOT,PNG),district:DISTRICT_1.name,osmTimestamp:district.osm.timestamp,elements:data.elements.length,width,height,cellMeters:cell,buildings:buildings.length,backgroundBuildings:backgroundBuildings.length,bridges:bridges.length,entries:district.entries.map(e=>e.name),land:landReport,validation:report},null,2));
