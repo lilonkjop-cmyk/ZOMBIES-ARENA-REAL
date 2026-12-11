@@ -42,7 +42,8 @@ const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>({
 for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,minY+(y+.5)*cell,boundary)){surface[y*width+x]=1;terrain[y*width+x]=1;}
 // Entries are road cells that touch the actual district boundary, not the rectangular query bbox.
 const entries=[];for(const e of features){if(!e.tags?.highway)continue;for(const p of e.points){let near=false;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];if(distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y)<=Math.pow(cell*1.75,2)){near=true;break;}}if(!near)continue;const x=Math.floor((p.x-minX)/cell),y=Math.floor((p.y-minY)/cell);if(x>=0&&y>=0&&x<width&&y<height&&terrain[y*width+x]===0&&!entries.some(v=>v.x===x&&v.y===y))entries.push({x,y,name:e.tags.name??`osm-way-${e.id}`});}}
-const landReport=keepLargestLandComponent(width,height,terrain,surface);const normalizedEntries=normalizeEntries(entries,width,height,terrain);\nconst districtDraft={width,height,terrain,surface,buildings,bridges,entries:normalizedEntries,clusters:createPopulationClusters(width,height,surface,parkCells)};
+const landReport=keepLargestLandComponent(width,height,terrain,surface);const normalizedEntries=normalizeEntries(entries,width,height,terrain);
+const districtDraft={width,height,terrain,surface,buildings,bridges,entries:normalizedEntries,clusters:createPopulationClusters(width,height,surface,parkCells)};
 const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
 let fixOperations=[];try{const fixFile=JSON.parse(await fs.readFile(fixesPath,'utf8'));fixOperations=Array.isArray(fixFile.operations)?fixFile.operations:[];}catch(error){if(error.code!=='ENOENT')throw new Error(`Invalid district fixes file: ${error.message}`);}
 const fixReport=applyDistrictFixes(districtDraft,fixOperations);
