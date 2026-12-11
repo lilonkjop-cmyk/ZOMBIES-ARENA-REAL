@@ -7,6 +7,7 @@ import{validateDistrict}from'../map/validate.js';
 import{roadWidthCells}from'../map/roads.js';
 import{applyDistrictFixes}from'../map/fixes.js';
 import{createPopulationClusters}from'../map/clusters.js';
+import{groupBuildingBlocks}from'../map/blocks.js';
 import{keepLargestLandComponent,normalizeEntries}from'../map/connectivity.js';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),OUT=path.join(ROOT,'map/data/district-1.json'),PNG=path.join(ROOT,'map/previews/district-1.png'),B=DISTRICT_1.overpassBounds;
 const query=`[out:json][timeout:120];(way["building"](${B.south},${B.west},${B.north},${B.east});way["highway"](${B.south},${B.west},${B.north},${B.east});way["natural"="water"](${B.south},${B.west},${B.north},${B.east});way["waterway"](${B.south},${B.west},${B.north},${B.east});way["leisure"="park"](${B.south},${B.west},${B.north},${B.east});way["landuse"="cemetery"](${B.south},${B.west},${B.north},${B.east});way["bridge"](${B.south},${B.west},${B.north},${B.east}););out body geom;`;
@@ -64,7 +65,7 @@ const districtDraft={width,height,terrain,surface,buildings,bridges,entries,clus
 const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
 let fixOperations=[];try{const fixFile=JSON.parse(await fs.readFile(fixesPath,'utf8'));fixOperations=Array.isArray(fixFile.operations)?fixFile.operations:[];}catch(error){if(error.code!=='ENOENT')throw new Error(`Invalid district fixes file: ${error.message}`);}
 const fixReport=applyDistrictFixes(districtDraft,fixOperations);
-const district={id:DISTRICT_1.id,name:DISTRICT_1.name,cellMeters:cell,width,height,origin:{lon:originLon,lat:originLat},offsetMeters:{x:minX,y:minY},rotationDegrees:+(rotation*180/Math.PI).toFixed(3),visualPaddingCells:16,terrainRle:runs(terrain),surfaceRle:runs(surface),buildings,backgroundBuildings,bridges,entries:districtDraft.entries,clusters:districtDraft.clusters,fixesApplied:fixReport.applied,osm:{timestamp:data.osm3s?.timestamp_osm_base??null,elementCount:data.elements.length,license:'© OpenStreetMap contributors, ODbL 1.0'}};
+const district={id:DISTRICT_1.id,name:DISTRICT_1.name,cellMeters:cell,width,height,origin:{lon:originLon,lat:originLat},offsetMeters:{x:minX,y:minY},rotationDegrees:+(rotation*180/Math.PI).toFixed(3),visualPaddingCells:16,terrainRle:runs(terrain),surfaceRle:runs(surface),buildings,buildingBlocks:groupBuildingBlocks(buildings,width,surface),backgroundBuildings,bridges,entries:districtDraft.entries,clusters:districtDraft.clusters,fixesApplied:fixReport.applied,osm:{timestamp:data.osm3s?.timestamp_osm_base??null,elementCount:data.elements.length,license:'© OpenStreetMap contributors, ODbL 1.0'}};
 const report=validateDistrict({width,height,terrain,surface,buildings,entries:district.entries,bridges,clusters:district.clusters});if(!report.ok)throw new Error(`District validation failed: ${report.errors.join('; ')}`);
 await fs.mkdir(path.dirname(OUT),{recursive:true});await fs.writeFile(OUT,JSON.stringify({...district,validation:report},null,2)+'\n');const previewPad=16,previewWidth=width+previewPad*2,previewHeight=height+previewPad*2,preview=Buffer.alloc(previewWidth*previewHeight*4);
 for(let i=0;i<previewWidth*previewHeight;i++)preview.set([24,29,35,255],i*4);
