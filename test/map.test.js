@@ -48,3 +48,16 @@ test('map renderer draws neighbouring OSM buildings as separate roof polygons',(
  assert.equal(calls.fills,10);
  assert.ok(calls.rects>0);
 });
+
+test('map renderer skips off-screen buildings using its cached spatial index',()=>{
+ const calls={strokes:0};
+ const ctx={save(){},restore(){},clearRect(){},fillRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){calls.strokes++;}};
+ const buildings=[
+  {id:1,floors:3,points:[[2,2],[3,2],[3,3],[2,3]]},
+  {id:2,floors:3,points:[[400,400],[401,400],[401,401],[400,401]]},
+  {id:3,floors:3,points:[[800,800],[801,800],[801,801],[800,801]]}
+ ];
+ const district={width:1000,height:1000,surface:new Uint8Array(1000*1000),cellPixels:8,visualPaddingCells:0,backgroundBuildings:[],buildings};
+ drawDistrict(ctx,district,{x:0,y:0,zoom:1,viewportWidth:80,viewportHeight:80});
+ assert.equal(calls.strokes,1);
+});
