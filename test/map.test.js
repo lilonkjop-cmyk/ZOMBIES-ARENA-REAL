@@ -61,3 +61,32 @@ test('map renderer skips off-screen buildings using its cached spatial index',()
  drawDistrict(ctx,district,{x:0,y:0,zoom:1,viewportWidth:80,viewportHeight:80});
  assert.equal(calls.strokes,2);
 });
+
+import{createTileCache}from'../map/tile-cache.js';
+test('baked map tiles are rendered once and reused from cache',()=>{
+ let renders=0;
+ const cache=createTileCache({
+  tileSize:256,resolution:2,maxTiles:3,
+  createCanvas:(width,height)=>({width,height,id:++renders}),
+  renderTile:()=>{renders++;}
+ });
+ const first=cache.get(1,2);
+ assert.equal(first,cache.get(1,2));
+ assert.equal(renders,2);
+ assert.equal(cache.size,1);
+});
+test('baked tile cache evicts least recently used tiles only when full',()=>{
+ const cache=createTileCache({
+  tileSize:64,resolution:1,maxTiles:2,
+  createCanvas:(width,height)=>({width,height}),
+  renderTile:()=>{}
+ });
+ const a=cache.get(0,0);
+ cache.get(1,0);
+ cache.get(0,0);
+ cache.get(2,0);
+ assert.equal(cache.has(0,0),true);
+ assert.equal(cache.has(1,0),false);
+ assert.equal(cache.has(2,0),true);
+ assert.equal(cache.get(0,0),a);
+});
