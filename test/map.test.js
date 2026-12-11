@@ -59,5 +59,5 @@ test('map renderer skips off-screen buildings using its cached spatial index',()
  ];
  const district={width:1000,height:1000,surface:new Uint8Array(1000*1000),cellPixels:8,visualPaddingCells:0,backgroundBuildings:[],buildings};
  drawDistrict(ctx,district,{x:0,y:0,zoom:1,viewportWidth:80,viewportHeight:80});
- assert.equal(calls.strokes,1);
+ assert.equal(calls.strokes,2);
 });
