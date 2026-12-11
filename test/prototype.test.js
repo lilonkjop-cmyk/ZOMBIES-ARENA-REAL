@@ -59,3 +59,85 @@ test('navigation directions always lead to a neighbour one step closer', () => {
   const field = createNavField(width, height); assert.equal(rebuildNavField(field, blocked, 17, 11), true);
   for (let cell = 0; cell < width * height; cell++) { if (field.distance[cell] <= 0) continue; const next = nextCellOnField(field, cell % width, Math.floor(cell / width)); assert.notEqual(next, -1); assert.equal(field.distance[next], field.distance[cell] - 1); }
 });
+
+import { UNIT_KIND } from '../config/balance.js';
+import { createResidentPopulation, createWalkableGrid } from '../sim/population.js';
+
+test('resident placement creates one deterministic resident per slot and avoids buildings and water', () => {
+  const width = 80, height = 80, terrain = new Uint8Array(width * height);
+  terrain.fill(0);
+  for (let y = 0; y < height; y++) terrain[y * width] = 1;
+  const buildings = [{ cells: [10 * width + 10, 10 * width + 11, 11 * width + 10] }];
+  const clusters = Array.from({ length: 8 }, (_, i) => ({
+    id: 'park-' + i, x: 12 + i * 7, y: 12 + i * 6, areaCells: 100 - i
+  }));
+  const district = { width, height, terrain, buildings, clusters, entries: [{ cells: [{ x: 1, y: 40 }] }] };
+  const blocked = createWalkableGrid(district);
+  const a = createResidentPopulation(district, 1500, 77);
+  const b = createResidentPopulation(district, 1500, 77);
+  assert.equal(a.units.count, 1500);
+  assert.deepEqual(a.units.x, b.units.x);
+  assert.deepEqual(a.units.y, b.units.y);
+  assert.ok(a.groupCount >= 8);
+  for (let i = 0; i < a.units.count; i++) {
+    const cell = Math.floor(a.units.y[i]) * width + Math.floor(a.units.x[i]);
+    assert.equal(blocked[cell], 0);
+    assert.equal(a.units.state[i], UNIT_STATE.CALM);
+    assert.equal(a.units.kind[i], UNIT_KIND.RESIDENT);
+  }
+});
+
+test('residents move toward road exits after 15 seconds and zombies navigate around obstacles', () => {
+  const width = 24, height = 24, blocked = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) if (y !== 12) blocked[y * width + 12] = 1;
+  const district = { width, height, blocked, entries: [{ cells: [{ x: 23, y: 12 }] }] };
+  const units = createUnits(42);
+  for (let i = 0; i < 40; i++) {
+    units.x[i] = 4 + (i % 4);
+    units.y[i] = 5 + Math.floor(i / 4);
+    units.speed[i] = 1.2;
+  }
+  for (let i = 40; i < 42; i++) {
+    units.x[i] = 19;
+    units.y[i] = i === 40 ? 10 : 14;
+    units.state[i] = UNIT_STATE.ZOMBIE;
+    units.kind[i] = UNIT_KIND.NORMAL;
+  }
+  const battle = createBattle(district, { units }, 90210);
+  const residentStart = units.x[0], zombieStart = units.x[40];
+  for (let tick = 0; tick < 360; tick++) battle.step();
+  assert.ok(units.x[0] > residentStart, 'calm residents should start walking after the 15-second announcement');
+  assert.ok(units.x[40] < zombieStart, 'zombies should follow the shared field toward residents');
+  for (let i = 0; i < units.count; i++) {
+    const x = Math.floor(units.x[i]), y = Math.floor(units.y[i]);
+    assert.ok(x >= 0 && y >= 0 && x < width && y < height);
+    assert.equal(blocked[y * width + x], 0, 'no unit may enter a blocked cell');
+    assert.ok(units.stuckTicks[i] < 60, 'no unit should remain stalled for three seconds');
+  }
+});
+
+test('100 deterministic movement runs finish without units trapped in blocked cells', () => {
+  const width = 24, height = 24, blocked = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) if (y !== 12) blocked[y * width + 12] = 1;
+  const entries = [{ cells: [{ x: 23, y: 12 }] }];
+  for (let seed = 1; seed <= 100; seed++) {
+    const units = createUnits(26);
+    for (let i = 0; i < 24; i++) {
+      units.x[i] = 3 + (i % 6);
+      units.y[i] = 7 + Math.floor(i / 6);
+    }
+    for (let i = 24; i < 26; i++) {
+      units.x[i] = 19;
+      units.y[i] = i === 24 ? 10 : 14;
+      units.state[i] = UNIT_STATE.ZOMBIE;
+    }
+    const battle = createBattle({ width, height, blocked, entries }, { units }, seed);
+    for (let tick = 0; tick < 360; tick++) battle.step();
+    for (let i = 0; i < units.count; i++) {
+      const x = Math.floor(units.x[i]), y = Math.floor(units.y[i]);
+      assert.ok(x >= 0 && y >= 0 && x < width && y < height, 'unit escaped district bounds');
+      assert.equal(blocked[y * width + x], 0, 'unit entered an obstacle');
+      assert.ok(units.stuckTicks[i] < 60, 'unit remained stalled for three seconds');
+    }
+  }
+});
