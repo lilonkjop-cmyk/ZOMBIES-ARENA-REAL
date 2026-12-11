@@ -202,3 +202,18 @@ test('at most four moving units may occupy the same cell in one tick', () => {
   }
   assert.equal(moved, 4);
 });
+
+test('a unit stalled for three seconds performs a deterministic recovery step', () => {
+  const width = 12, height = 12, blocked = new Uint8Array(width * height);
+  const units = createUnits(1);
+  units.x[0] = 5.5; units.y[0] = 5.5;
+  units.state[0] = UNIT_STATE.PANIC;
+  units.stuckTicks[0] = 59;
+  const battle = createBattle({ width, height, blocked, entries: [{ cells: [{ x: 10, y: 5 }] }] }, { units }, 123);
+  const before = [units.x[0], units.y[0]];
+  battle.step();
+  assert.equal(units.stuckTicks[0], 0);
+  assert.notDeepEqual([units.x[0], units.y[0]], before);
+  const x = Math.floor(units.x[0]), y = Math.floor(units.y[0]);
+  assert.equal(blocked[y * width + x], 0);
+});
