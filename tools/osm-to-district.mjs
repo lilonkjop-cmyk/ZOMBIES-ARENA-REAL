@@ -52,6 +52,7 @@ const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>{c
 for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,minY+(y+.5)*cell,boundary)){surface[y*width+x]=1;terrain[y*width+x]=1;}
 // Bridges are passable over water, but only inside the playable district polygon.
 for(const bridge of bridges)for(const p of bridge.cells){const i=p.y*width+p.x;if(i>=0&&i<terrain.length&&contains(minX+(p.x+.5)*cell,minY+(p.y+.5)*cell,boundary)){terrain[i]=0;surface[i]=5;}}
+const landReport=keepLargestLandComponent(width,height,terrain,surface);
 // The two bridges connecting the island to the opposite bank are the only wave/evacuation entries.
 function boundaryDistance(p){let best=Infinity;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];best=Math.min(best,distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y));}return Math.sqrt(best);}
 const entries=[];
