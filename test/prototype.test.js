@@ -5,6 +5,7 @@ import { createSpatialGrid, rebuildSpatialGrid, forEachNearby } from '../sim/gri
 import { createNavField, rebuildNavField, nextCellOnField } from '../sim/nav.js';
 import { createBattle } from '../sim/battle.js';
 import { UNIT_STATE } from '../config/balance.js';
+import { createFixedClock } from '../sim/clock.js';
 
 test('unit storage uses typed arrays and preserves one slot per unit', () => {
   const units = createUnits(12, { state: UNIT_STATE.CALM, x: 2, y: 3 });
@@ -66,4 +67,36 @@ test('prototype allocates and indexes 6000 units', () => {
   let found = 0;
   forEachNearby(grid, units, 10, 10, 1, () => found++);
   assert.equal(found, 6000);
+});
+
+test('fixed clock uses 20 Hz and never runs more than four ticks in one frame', () => {
+  const clock = createFixedClock();
+  let calls = 0;
+  assert.equal(clock.advance(1000, () => calls++), 4);
+  assert.equal(calls, 4);
+  assert.equal(clock.totalTicks, 4);
+  assert.ok(clock.backlogMs >= 799 && clock.backlogMs <= 801);
+  assert.equal(clock.advance(0, () => calls++), 4);
+  assert.equal(calls, 8);
+  clock.reset();
+  assert.equal(clock.totalTicks, 0);
+  assert.equal(clock.backlogMs, 0);
+});
+
+test('navigation directions always lead to a neighbour one step closer', () => {
+  const width = 19;
+  const height = 13;
+  const blocked = new Uint8Array(width * height);
+  for (let y = 2; y < 11; y++) blocked[y * width + 8] = 1;
+  blocked[6 * width + 8] = 0;
+  const field = createNavField(width, height);
+  assert.equal(rebuildNavField(field, blocked, 17, 11), true);
+  for (let cell = 0; cell < width * height; cell++) {
+    if (field.distance[cell] <= 0) continue;
+    const x = cell % width;
+    const y = Math.floor(cell / width);
+    const next = nextCellOnField(field, x, y);
+    assert.notEqual(next, -1);
+    assert.equal(field.distance[next], field.distance[cell] - 1);
+  }
 });
