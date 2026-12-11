@@ -39,18 +39,19 @@ function nearestVisibleHuman(grid, units, x, y, radius = 12) {
 function moveToward(index, units, targetX, targetY, speed, blocked, width, height, occupancy) {
   const dx = targetX - units.x[index], dy = targetY - units.y[index];
   const distance = Math.sqrt(dx * dx + dy * dy);
-  if (distance < 0.0001) return;
+  if (distance < 0.0001) return true;
   const step = Math.min(distance, speed * DT);
   const nx = units.x[index] + dx / distance * step;
   const ny = units.y[index] + dy / distance * step;
   const oldCell = Math.floor(units.y[index]) * width + Math.floor(units.x[index]);
   const cellX = Math.floor(nx), cellY = Math.floor(ny);
-  if (cellX < 0 || cellY < 0 || cellX >= width || cellY >= height) return;
+  if (cellX < 0 || cellY < 0 || cellX >= width || cellY >= height) return false;
   const nextCell = cellY * width + cellX;
-  if (blocked[nextCell] || (nextCell !== oldCell && occupancy[nextCell] >= 4)) return;
+  if (blocked[nextCell] || (nextCell !== oldCell && occupancy[nextCell] >= 4)) return false;
   units.x[index] = nx;
   units.y[index] = ny;
   occupancy[nextCell]++;
+  return true;
 }
 
 function targetFromField(field, x, y) {
@@ -181,7 +182,15 @@ export function createMovementSystem(district, units, blocked, entries = [], see
         else if (units.kind[i] === UNIT_KIND.BRUTE) speed = 1.2;
       }
 
-      if (target) moveToward(i, units, target.x, target.y, speed, blocked, width, height, occupancy);
+      if (target) {
+        const moved = moveToward(i, units, target.x, target.y, speed, blocked, width, height, occupancy);
+        if (moved) units.stuckTicks[i] = 0;
+        else if (Math.abs(target.x - units.x[i]) + Math.abs(target.y - units.y[i]) > 0.1) {
+          if (units.stuckTicks[i] < 65535) units.stuckTicks[i]++;
+        }
+      } else {
+        units.stuckTicks[i] = 0;
+      }
     }
   }
 
