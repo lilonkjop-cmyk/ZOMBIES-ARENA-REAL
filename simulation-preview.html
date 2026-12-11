@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Последний рубеж — тест движения</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#171c22;color:#e8edf2;font:14px system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#panel{position:fixed;top:12px;left:12px;z-index:2;max-width:min(520px,calc(100vw - 24px));padding:10px 12px;border:1px solid #56616d;border-radius:10px;background:#171c22eF;box-shadow:0 4px 18px #0008}
+#title{font-weight:700;margin-bottom:4px}#status{font-size:12px;color:#c4ccd4;line-height:1.45}
+button{margin:8px 6px 0 0;padding:7px 12px;border:1px solid #607080;border-radius:7px;background:#26323e;color:#fff;font:inherit}
+button.active{background:#245b83;border-color:#69bfff}
+#note{position:fixed;bottom:10px;left:12px;padding:6px 9px;background:#171c22d9;border-radius:6px;color:#b9c2cb;font-size:11px}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="panel">
+  <div id="title">Последний рубеж — тест движения</div>
+  <div id="status">Загрузка района и населения…</div>
+  <button id="toggle">▶ Начать</button>
+  <button id="reset">↻ Сбросить</button>
+  <button data-speed="0.5">0,5×</button><button class="active" data-speed="1">1×</button><button data-speed="2">2×</button>
+</div>
+<div id="note">Белые точки — жители · зелёные — тестовые зомби. Очаг заражения будет реализован на этапе 4.</div>
+<script type="module" src="./sim/preview.js"></script>
+</body>
+</html>
