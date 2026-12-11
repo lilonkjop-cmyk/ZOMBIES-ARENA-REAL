@@ -6,11 +6,12 @@ import{projectMeters,polygonContains,distanceToSegmentSquared}from'../map/projec
 import{validateDistrict}from'../map/validate.js';
 import{roadWidthCells}from'../map/roads.js';
 import{applyDistrictFixes}from'../map/fixes.js';
+import{createPopulationClusters}from'../map/clusters.js';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),OUT=path.join(ROOT,'map/data/district-1.json'),PNG=path.join(ROOT,'map/previews/district-1.png'),B=DISTRICT_1.overpassBounds;
 const query=`[out:json][timeout:120];(way["building"](${B.south},${B.west},${B.north},${B.east});way["highway"](${B.south},${B.west},${B.north},${B.east});way["natural"="water"](${B.south},${B.west},${B.north},${B.east});way["waterway"](${B.south},${B.west},${B.north},${B.east});way["leisure"="park"](${B.south},${B.west},${B.north},${B.east});way["landuse"="cemetery"](${B.south},${B.west},${B.north},${B.east});way["bridge"](${B.south},${B.west},${B.north},${B.east}););out body geom;`;
 const originLon=DISTRICT_1.boundary.reduce((s,p)=>s+p[0],0)/DISTRICT_1.boundary.length,originLat=DISTRICT_1.boundary.reduce((s,p)=>s+p[1],0)/DISTRICT_1.boundary.length,rotation=DISTRICT_1.rotationDegrees*Math.PI/180;
 const project=geometry=>(geometry??[]).map(p=>projectMeters(p.lon,p.lat,originLon,originLat,rotation)),boundary=project(DISTRICT_1.boundary.map(([lon,lat])=>({lon,lat})));
-const minX=Math.min(...boundary.map(p=>p.x)),maxX=Math.max(...boundary.map(p=>p.x)),minY=Math.min(...boundary.map(p=>p.y)),maxY=Math.max(...boundary.map(p=>p.y)),cell=DISTRICT_1.cellMeters,width=Math.ceil((maxX-minX)/cell),height=Math.ceil((maxY-minY)/cell),surface=new Uint8Array(width*height);
+const minX=Math.min(...boundary.map(p=>p.x)),maxX=Math.max(...boundary.map(p=>p.x)),minY=Math.min(...boundary.map(p=>p.y)),maxY=Math.max(...boundary.map(p=>p.y)),cell=DISTRICT_1.cellMeters,width=Math.ceil((maxX-minX)/cell),height=Math.ceil((maxY-minY)/cell),surface=new Uint8Array(width*height),parkCells=[];
 const contains=(x,y,p)=>polygonContains({x,y},p),area=p=>{let a=0;for(let i=0,j=p.length-1;i<p.length;j=i++)a+=p[j].x*p[i].y-p[i].x*p[j].y;return Math.abs(a/2);};
 function polygon(poly,value){if(poly.length<3)return[];const touched=[],xs=poly.map(p=>p.x),ys=poly.map(p=>p.y),x0=Math.max(0,Math.floor((Math.min(...xs)-minX)/cell)),x1=Math.min(width-1,Math.floor((Math.max(...xs)-minX)/cell)),y0=Math.max(0,Math.floor((Math.min(...ys)-minY)/cell)),y1=Math.min(height-1,Math.floor((Math.max(...ys)-minY)/cell));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(contains(minX+(x+.5)*cell,minY+(y+.5)*cell,poly)){const i=y*width+x;surface[i]=value;touched.push(i);}return touched;}
 function line(points,half,value,waterOnly=false){for(let s=1;s<points.length;s++){const a=points[s-1],b=points[s],x0=Math.max(0,Math.floor((Math.min(a.x,b.x)-half-minX)/cell)),x1=Math.min(width-1,Math.floor((Math.max(a.x,b.x)+half-minX)/cell)),y0=Math.max(0,Math.floor((Math.min(a.y,b.y)-half-minY)/cell)),y1=Math.min(height-1,Math.floor((Math.max(a.y,b.y)+half-minY)/cell));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=y*width+x;if((!waterOnly||surface[i]===1)&&distanceToSegmentSquared(minX+(x+.5)*cell,minY+(y+.5)*cell,a.x,a.y,b.x,b.y)<=half*half)surface[i]=value;}}}
@@ -25,7 +26,7 @@ if(!data?.elements?.length)throw new Error('No OSM elements returned. No synthet
 for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,minY+(y+.5)*cell,boundary))surface[y*width+x]=1;
 const features=data.elements.filter(e=>e.type==='way'&&e.geometry?.length>=2).map(e=>({...e,points:project(e.geometry)})),buildings=[];
 for(const e of features){const t=e.tags??{};if(t.natural==='water'||t.waterway==='riverbank'||t.landuse==='reservoir')polygon(e.points,1);}
-for(const e of features){const t=e.tags??{};if(t.leisure==='park'||t.landuse==='cemetery')polygon(e.points,2);}
+for(const e of features){const t=e.tags??{};if(t.leisure==='park'||t.landuse==='cemetery')parkCells.push(...polygon(e.points,2));}
 for(const e of features){const t=e.tags??{};if(t.building&&area(e.points)>=cell*cell*4){const cells=polygon(e.points,4);buildings.push({id:e.id,cells,floors:Math.max(1,Math.min(9,Number(t['building:levels'])||4)),points:e.points.map(p=>[+((p.x-minX)/cell).toFixed(2),+((p.y-minY)/cell).toFixed(2)])});}}
 for(const e of features){const t=e.tags??{};if(t.waterway==='river'||t.waterway==='stream')line(e.points,12,1);const roadWidth=roadWidthCells(t);if(roadWidth)line(e.points,roadWidth*cell/2,3);if(t.bridge&&t.bridge!=='no')line(e.points,cell*1.5,5,true);}
 const terrain=new Uint8Array(surface.length);for(let i=0;i<surface.length;i++)terrain[i]=surface[i]===1||surface[i]===4?1:0;
@@ -34,7 +35,7 @@ const bridges=features.filter(e=>e.tags?.bridge&&e.tags.bridge!=='no').map(e=>({
 for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,minY+(y+.5)*cell,boundary)){surface[y*width+x]=1;terrain[y*width+x]=1;}
 // Entries are road cells that touch the actual district boundary, not the rectangular query bbox.
 const entries=[];for(const e of features){if(!e.tags?.highway)continue;for(const p of e.points){let near=false;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];if(distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y)<=Math.pow(cell*1.75,2)){near=true;break;}}if(!near)continue;const x=Math.floor((p.x-minX)/cell),y=Math.floor((p.y-minY)/cell);if(x>=0&&y>=0&&x<width&&y<height&&terrain[y*width+x]===0&&!entries.some(v=>v.x===x&&v.y===y))entries.push({x,y,name:e.tags.name??`osm-way-${e.id}`});}}
-const districtDraft={width,height,terrain,surface,buildings,bridges,entries:entries.slice(0,32),clusters:[]};
+const districtDraft={width,height,terrain,surface,buildings,bridges,entries:entries.slice(0,32),clusters:createPopulationClusters(width,height,surface,parkCells)};
 const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
 let fixOperations=[];try{const fixFile=JSON.parse(await fs.readFile(fixesPath,'utf8'));fixOperations=Array.isArray(fixFile.operations)?fixFile.operations:[];}catch(error){if(error.code!=='ENOENT')throw new Error(`Invalid district fixes file: ${error.message}`);}
 const fixReport=applyDistrictFixes(districtDraft,fixOperations);
