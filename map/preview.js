@@ -105,6 +105,35 @@ function draw(){
     queueVisibleTiles();
   }
 
+  // Temporary radial guides help inspect real OSM density around the campaign anchor.
+  // They are analysis aids only; final playable borders must be snapped to streets.
+  if (district.campaignGuideRadii?.length) {
+    const pad = district.visualPaddingCells ?? 0;
+    const cellMeters = district.cellMeters ?? 8;
+    const centerX = (-district.offsetMeters.x / cellMeters + pad) * district.cellPixels;
+    const centerY = (-district.offsetMeters.y / cellMeters + pad) * district.cellPixels;
+    const screenX = (centerX - camera.x) * camera.zoom;
+    const screenY = (centerY - camera.y) * camera.zoom;
+    ctx.save();
+    ctx.lineWidth = Math.max(1, 1.4 * camera.zoom);
+    ctx.setLineDash([7, 5]);
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < district.campaignGuideRadii.length; i++) {
+      const radius = district.campaignGuideRadii[i];
+      const screenRadius = radius / cellMeters * district.cellPixels * camera.zoom;
+      ctx.beginPath();
+      ctx.arc(screenX, screenY, screenRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = ['#F3D36A','#7ED6C1','#83B7F5','#D2A0F5','#F29A79'][i];
+      ctx.stroke();
+      const labelX = screenX + screenRadius * 0.707;
+      const labelY = screenY - screenRadius * 0.707;
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fillText(`${i + 1} · ${radius} м`, labelX + 5, labelY);
+    }
+    ctx.restore();
+  }
+
   if(!raf)raf=requestAnimationFrame(()=>{raf=0;});
 }
 
@@ -157,7 +186,7 @@ addEventListener('resize',resize);
 try{
   const response=await fetch('./map/data/district-1.json');
   if(!response.ok)throw new Error('Файл района ещё не создан. Сначала выполните npm run map:build.');
-  district={...hydrateDistrict(await response.json()),cellPixels:8};
+  district={...hydrateDistrict(await response.json()),cellPixels:8,campaignGuideRadii:[400,800,1200,1600,2000]};
   const mapWidth=(district.width+2*(district.visualPaddingCells??0))*8;
   const mapHeight=(district.height+2*(district.visualPaddingCells??0))*8;
   tileCache=createTileCache({
@@ -187,7 +216,7 @@ try{
   status.textContent=`Район 1 — ${district.name}
 Сетка: ${district.width}×${district.height} клеток · 8 м
 Здания: ${district.buildings.length} · мосты: ${district.bridges.length} · въезды: ${district.entries.length}
-Карта запекается в тайлы по мере просмотра — кадры не перерисовывают здания.
+Карта запекается в тайлы по мере просмотра — кадры не перерисовывают здания.\nПунктирные окружности — только ориентиры анализа, не границы уровней.
 OSM: ${district.osm.timestamp??'время не указано'}
 Перетаскивание — камера · колесо/щипок — масштаб`;
 }catch(error){
