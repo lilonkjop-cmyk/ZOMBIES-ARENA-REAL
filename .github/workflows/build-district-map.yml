@@ -3,6 +3,9 @@ name: Build district map
 on:
   push:
     branches: [map-build]
+    paths-ignore:
+      - 'map/data/**'
+      - 'map/previews/**'
 
 permissions:
   contents: write
@@ -20,9 +23,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Run project tests
+        run: npm test
       - name: Generate OSM district data and PNG preview
         run: npm run map:build
-      - name: Commit generated map to main
+      - name: Upload generated map and preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: district-1-eimsbuettel-preview
+          path: |
+            map/data/district-1.json
+            map/previews/district-1.png
+          if-no-files-found: error
+          retention-days: 14
+      - name: Commit generated map to map-build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -34,4 +48,4 @@ jobs:
             exit 0
           fi
           git commit -m "Generate district 1 from OpenStreetMap"
-          git push origin HEAD:main
+          git push origin HEAD:map-build
