@@ -53,16 +53,24 @@ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(!contains(minX+(x+.5)*cell,m
 // Bridges are passable over water, but only inside the playable district polygon.
 for(const bridge of bridges)for(const p of bridge.cells){const i=p.y*width+p.x;if(i>=0&&i<terrain.length&&contains(minX+(p.x+.5)*cell,minY+(p.y+.5)*cell,boundary)){terrain[i]=0;surface[i]=5;}}
 const landReport=keepLargestLandComponent(width,height,terrain,surface);
-// The two bridges connecting the island to the opposite bank are the only wave/evacuation entries.
+// Wave and evacuation entries are detected from passable road/bridge cells
+// close to the selected district boundary; no named bridge is required.
 function boundaryDistance(p){let best=Infinity;for(let i=0,j=boundary.length-1;i<boundary.length;j=i++){const a=boundary[j],b=boundary[i];best=Math.min(best,distanceToSegmentSquared(p.x,p.y,a.x,a.y,b.x,b.y));}return Math.sqrt(best);}
-const entries=[];
-for(const name of ['Биржевой мост','Дворцовый мост']){
- const bridge=bridges.find(b=>b.name===name);if(!bridge)throw new Error(`Required island bridge not found in OSM: ${name}`);
- const landing=[...bridge.cells].sort((a,b)=>boundaryDistance({x:minX+(a.x+.5)*cell,y:minY+(a.y+.5)*cell})-boundaryDistance({x:minX+(b.x+.5)*cell,y:minY+(b.y+.5)*cell}))[0];
- const normalized=normalizeEntries([{name,x:landing.x,y:landing.y}],width,height,terrain);
- if(!normalized.length)throw new Error(`Could not create a 3-cell passable entry for ${name}`);
- entries.push(normalized[0]);bridge.entry=true;bridge.exit=true;
+const candidates=[];
+for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+ const i=y*width+x;
+ if(terrain[i]===1||(surface[i]!==3&&surface[i]!==5))continue;
+ const distance=boundaryDistance({x:minX+(x+.5)*cell,y:minY+(y+.5)*cell});
+ if(distance<=cell*2.5)candidates.push({x,y,distance});
 }
+candidates.sort((a,b)=>a.distance-b.distance);
+const selected=[];
+for(const candidate of candidates){
+ if(selected.every(p=>Math.hypot(p.x-candidate.x,p.y-candidate.y)>=12))selected.push(candidate);
+ if(selected.length>=8)break;
+}
+const entries=normalizeEntries(selected.map((p,i)=>({name:`boundary-road-${i+1}`,x:p.x,y:p.y})),width,height,terrain);
+if(entries.length<2)throw new Error(`Only ${entries.length} usable road exits found near the district boundary; select a boundary intersecting at least two passable roads.`);
 const districtDraft={width,height,terrain,surface,buildings,bridges,entries,clusters:createPopulationClusters(width,height,surface,parkCells)};
 const fixesPath=path.join(ROOT,'maps/fixes/district-1.json');
 let fixOperations=[];try{const fixFile=JSON.parse(await fs.readFile(fixesPath,'utf8'));fixOperations=Array.isArray(fixFile.operations)?fixFile.operations:[];}catch(error){if(error.code!=='ENOENT')throw new Error(`Invalid district fixes file: ${error.message}`);}
