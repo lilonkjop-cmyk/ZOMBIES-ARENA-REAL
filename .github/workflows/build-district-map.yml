@@ -1,4 +1,5 @@
 name: Build district map
+# The job checks out the latest map-build branch, including the OSM retry logic.
 
 on:
   push:
