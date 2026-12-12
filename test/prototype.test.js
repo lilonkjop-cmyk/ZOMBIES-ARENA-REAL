@@ -145,7 +145,7 @@ test('100 deterministic movement runs finish without units trapped in blocked ce
 import { readFileSync } from 'node:fs';
 import { hydrateDistrict } from '../map/load.js';
 
-test('the real central Saint Petersburg district can place and route all 1500 residents', () => {
+test('the real central Hamburg district can place and route all 1500 residents', () => {
   const raw = JSON.parse(readFileSync(new URL('../map/data/district-1.json', import.meta.url), 'utf8'));
   const district = hydrateDistrict(raw);
   const battle = createBattle(district, { residentCount: 1500 }, 20261211);
