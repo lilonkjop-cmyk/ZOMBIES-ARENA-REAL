@@ -42,5 +42,5 @@ jobs:
             echo "Generated map is unchanged."
             exit 0
           fi
-          git commit -m "Generate central Saint Petersburg district map"
+          git commit -m "Generate central Hamburg district map"
           git push origin HEAD:main
