@@ -18,10 +18,12 @@ export function extractStreetBlocks(width, height, surface, cellMeters = 8, anch
     if (blockAt[start] !== -1 || surface[start] === 1 || surface[start] === 3) continue;
     const id = blocks.length;
     let read = 0, write = 0, sumX = 0, sumY = 0, minX = width, minY = height, maxX = 0, maxY = 0;
+    const cellIndices = [];
     queue[write++] = start;
     blockAt[start] = id;
     while (read < write) {
       const index = queue[read++], x = index % width, y = Math.floor(index / width);
+      cellIndices.push(index);
       sumX += x + 0.5; sumY += y + 0.5;
       minX = Math.min(minX, x); minY = Math.min(minY, y);
       maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
@@ -38,7 +40,8 @@ export function extractStreetBlocks(width, height, surface, cellMeters = 8, anch
     }
     blocks.push({
       id,
-      cells: write,
+      cellCount: write,
+      cellIndices,
       center: { x: sumX / write, y: sumY / write },
       bounds: { minX, minY, maxX, maxY },
       neighbors: []
@@ -77,9 +80,8 @@ export function extractStreetBlocks(width, height, surface, cellMeters = 8, anch
     }
   }
 
-  // Unweighted road-to-road block steps provide a stable expansion order.
-  // The exact campaign borders are selected later from the streets separating
-  // included and excluded blocks; this is not a radial/circle approximation.
+  // Road-to-road block steps give a stable, street-connected expansion order.
+  // Final campaign borders are later traced along roads between selected blocks.
   const distance = new Int32Array(blocks.length);
   distance.fill(-1);
   if (anchorBlock >= 0) {

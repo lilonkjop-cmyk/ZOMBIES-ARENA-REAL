@@ -14,6 +14,7 @@ test('street grid separates city blocks and links them across the mapped road', 
   assert.deepEqual(result.blocks[1].neighbors, [0]);
   assert.equal(result.blocks[0].roadStepsFromAnchor, 0);
   assert.equal(result.blocks[1].roadStepsFromAnchor, 1);
+  assert.equal(result.blocks[0].cellCount, result.blocks[0].cellIndices.length);
 });
 
 test('water separates blocks and isolated blocks remain explicitly unreachable', () => {
