@@ -20,5 +20,7 @@ jobs:
         run: npm test
       - name: Check simulation preview syntax
         run: node --check sim/preview.js
+      - name: Analyze Hamburg campaign area geometry
+        run: npm run map:analyze
       - name: Run 6000-unit benchmark
         run: npm run bench
