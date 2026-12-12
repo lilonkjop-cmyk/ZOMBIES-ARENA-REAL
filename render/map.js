@@ -1,13 +1,13 @@
 const COLORS = Object.freeze({
-  outside: '#20272e',
-  land: '#505a63',
-  water: '#1c4058',
-  park: '#304b3a',
-  road: '#3b444d',
-  bridge: '#758692',
-  buildingCell: '#505a63'
+  outside: '#1B1F24',
+  land: '#1B1F24',
+  water: '#1D3A52',
+  park: '#243D2C',
+  road: '#2E343C',
+  bridge: '#46515B',
+  buildingCell: '#4A515C'
 });
-const ROOFS = ['#c8c8c2', '#bdc2c5', '#d0cec5', '#b8bec2', '#c5c1b8'];
+const ROOFS = ['#4A515C', '#4D545E', '#474E58', '#505761', '#454C56'];
 const BUILDING_CACHE = new WeakMap();
 const SPATIAL_BUCKET_CELLS = 32;
 
@@ -101,7 +101,7 @@ function drawBuilding(ctx, record, district, camera, zoom, alpha = 1) {
   ctx.globalAlpha = alpha;
   ctx.lineJoin = 'round';
   ctx.lineWidth = Math.max(0.65, Math.min(1.35, zoom));
-  ctx.fillStyle = '#303941';
+  ctx.fillStyle = '#333942';
   for (let i = 0; i < projected.length; i++) {
     const a = projected[i], b = projected[(i + 1) % projected.length];
     ctx.beginPath();
@@ -115,13 +115,13 @@ function drawBuilding(ctx, record, district, camera, zoom, alpha = 1) {
   pathForProjectedPoints(ctx, projected.map(point => ({ x: point.x, y: point.y - lift })));
   ctx.fillStyle = ROOFS[roofIndex];
   ctx.fill();
-  ctx.strokeStyle = '#252c32';
+  ctx.strokeStyle = '#252B32';
   ctx.stroke();
 
   // Keep the existing inner roof highlight exactly at the same zoom threshold.
   if (zoom >= 0.72) {
     pathForProjectedPoints(ctx, projected.map(point => ({ x: point.x, y: point.y - lift - 0.6 * zoom })));
-    ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.strokeStyle = 'rgba(255,255,255,.08)';
     ctx.lineWidth = Math.max(0.45, 0.55 * zoom);
     ctx.stroke();
   }
@@ -182,21 +182,5 @@ export function drawDistrict(ctx, district, camera, options = {}) {
   const visibleBuildings = visibleRecords(buildingCache, viewLeft, viewTop, viewRight, viewBottom);
   for (const record of visibleBuildings) drawBuilding(ctx, record, district, camera, zoom);
 
-  if (options.grid) {
-    ctx.strokeStyle = 'rgba(255,255,255,.08)';
-    ctx.lineWidth = 1;
-    const sx0 = Math.floor(camera.x / cellPixels / 32) * 32;
-    const sy0 = Math.floor(camera.y / cellPixels / 32) * 32;
-    ctx.beginPath();
-    for (let x = sx0; x <= Math.ceil((camera.x + camera.viewportWidth / zoom) / cellPixels); x += 32) {
-      const sx = (x * cellPixels - camera.x) * zoom;
-      ctx.moveTo(sx, 0); ctx.lineTo(sx, camera.viewportHeight);
-    }
-    for (let y = sy0; y <= Math.ceil((camera.y + camera.viewportHeight / zoom) / cellPixels); y += 32) {
-      const sy = (y * cellPixels - camera.y) * zoom;
-      ctx.moveTo(0, sy); ctx.lineTo(camera.viewportWidth, sy);
-    }
-    ctx.stroke();
-  }
   ctx.restore();
 }
