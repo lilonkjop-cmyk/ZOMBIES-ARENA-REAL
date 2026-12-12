@@ -72,7 +72,7 @@ function draw(){
   const dpr=Math.min(devicePixelRatio||1,2);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,camera.viewportWidth,camera.viewportHeight);
-  ctx.fillStyle='#20272e';
+  ctx.fillStyle='#1B1F24';
   ctx.fillRect(0,0,camera.viewportWidth,camera.viewportHeight);
 
   // The generated overview is a static, low-zoom fallback. Detailed tiles
