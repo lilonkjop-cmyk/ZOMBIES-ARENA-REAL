@@ -29,7 +29,30 @@ function xmlAttr(text,name){const m=text.match(new RegExp(name+'="([^"]*)"'));re
 function parseOsmMapXml(xml){const nodes=new Map();for(const m of xml.matchAll(/<node\b([^>]*)\/>/g)){const id=xmlAttr(m[1],'id');nodes.set(id,{lon:Number(xmlAttr(m[1],'lon')),lat:Number(xmlAttr(m[1],'lat'))});}
  const elements=[];for(const m of xml.matchAll(/<way\b([^>]*)>([\s\S]*?)<\/way>/g)){const id=Number(xmlAttr(m[1],'id')),body=m[2],tags={};for(const t of body.matchAll(/<tag\b([^>]*)\/>/g))tags[xmlAttr(t[1],'k')]=xmlAttr(t[1],'v');const geometry=[];for(const n of body.matchAll(/<nd\b([^>]*)\/>/g)){const p=nodes.get(xmlAttr(n[1],'ref'));if(p)geometry.push(p);}if(geometry.length>=2)elements.push({type:'way',id,tags,geometry});}
  const timestamp=xml.match(/<osm\b[^>]*timestamp="([^"]+)"/)?.[1]??null;return{elements,osm3s:{timestamp_osm_base:timestamp},source:'osm-map-api'};}
-let data=await fetchOverpass();if(!data.elements?.length){const failures=data.failures??[];const b=DISTRICT_1.overpassBounds,url=`https://api.openstreetmap.org/api/0.6/map?bbox=${b.west},${b.south},${b.east},${b.north}`;try{const r=await fetch(url,{headers:{'user-agent':'LastRampartMapBuilder/1.0 (one-time offline map generation)'},signal:AbortSignal.timeout(90000)});if(!r.ok)throw new Error(`${r.status} ${r.statusText}`);data=parseOsmMapXml(await r.text());}catch(e){throw new Error(`OSM data unavailable. Overpass: ${failures.join(' | ')}. OSM map API: ${e.message}. No synthetic map was substituted.`);}}
+let data=await fetchOverpass();
+if(!data.elements?.length){
+ const failures=data.failures??[],b=DISTRICT_1.overpassBounds,step=.01,tiles=[];
+ for(let south=b.south;south<b.north-1e-9;south+=step){
+  for(let west=b.west;west<b.east-1e-9;west+=step){
+   tiles.push({west,south,east:Math.min(b.east,west+step),north:Math.min(b.north,south+step)});
+  }
+ }
+ const elements=new Map(),tileErrors=[];
+ for(let i=0;i<tiles.length;i+=4){
+  const batch=await Promise.all(tiles.slice(i,i+4).map(async tile=>{
+   const url=`https://api.openstreetmap.org/api/0.6/map?bbox=${tile.west},${tile.south},${tile.east},${tile.north}`;
+   const response=await fetch(url,{headers:{'user-agent':'LastRampartMapBuilder/1.0 (one-time offline map generation)'},signal:AbortSignal.timeout(90000)});
+   if(!response.ok)throw new Error(`${response.status} ${response.statusText} for ${url}`);
+   return parseOsmMapXml(await response.text());
+  }));
+  for(const tileData of batch){
+   for(const element of tileData.elements)elements.set(`${element.type}/${element.id}`,element);
+  }
+ }
+ data={elements:[...elements.values()],source:'osm-map-api-tiled'};
+ if(!data.elements.length)throw new Error(`OSM data unavailable. Overpass: ${failures.join(' | ')}. Tiled OSM map API returned no mapped ways. No synthetic map was substituted.`);
+ console.log(`Loaded ${data.elements.length} unique OSM ways from ${tiles.length} small map tiles.`);
+}
 
 if(!data?.elements?.length)throw new Error('OSM returned no mapped ways for this district. No synthetic map was substituted.');
 // Align the local grid to the dominant street axis using an undirected circular mean.
