@@ -15,6 +15,7 @@ function fit(){
     view.scale=Math.max(view.min,Math.min(view.max,view.baseScale));
     view.x=(width-image.naturalWidth*view.scale)/2;
     view.y=(height-image.naturalHeight*view.scale)/2;
+    view.baseX=view.x;view.baseY=view.y;
     draw();
   }
 }
