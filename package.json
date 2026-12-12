@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test",
     "bench": "node scripts/benchmark.js",
-    "map:build": "node tools/osm-to-district.mjs"
+    "map:build": "node tools/osm-to-district.mjs",
+    "map:analyze": "node tools/analyze-campaign-areas.mjs"
   }
 }
